@@ -2,7 +2,10 @@ import { Component, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { HeaderComponent } from '../../../../core/components/header/header.component';
+import { NotFoundComponent } from '../../../../core/components/not-found/not-found.component';
+import { httpErrorContext, isHandledHttpError } from '../../../../core/errors/http-error-messages';
 import {
   ReservationResponse,
   ReservationsService,
@@ -12,13 +15,22 @@ import { ConditionSelectComponent } from '../condition-select/condition-select.c
 @Component({
   selector: 'app-details-reservation',
   standalone: true,
-  imports: [HeaderComponent, RouterLink, DatePipe, DecimalPipe, ReactiveFormsModule, ConditionSelectComponent],
+  imports: [
+    HeaderComponent,
+    NotFoundComponent,
+    RouterLink,
+    DatePipe,
+    DecimalPipe,
+    ReactiveFormsModule,
+    ConditionSelectComponent,
+  ],
   templateUrl: './details-reservation.component.html',
   styleUrl: './details-reservation.component.css',
 })
 export class DetailsReservationComponent implements OnInit {
+  // État du chargement de la réservation : la page n'est affichée que si 'ok'
+  loadState = signal<'ok' | 'notFound' | 'failed'>('ok');
   reservation = signal<ReservationResponse | undefined>(undefined);
-  isLoading = signal(false);
   showReturnModal = signal(false);
   returnForm: FormGroup;
 
@@ -38,17 +50,15 @@ export class DetailsReservationComponent implements OnInit {
 
   ngOnInit() {
     const id = this.route.snapshot.paramMap.get('id')!;
-    this.isLoading.set(true);
-    this.reservationsService.getReservationById(id).subscribe({
-      next: (r) => {
-        this.reservation.set(r);
-        this.isLoading.set(false);
-      },
-      error: (err) => {
-        console.error(err);
-        this.isLoading.set(false);
-      },
-    });
+    this.reservationsService
+      .getReservationById(id, httpErrorContext('load-reservation'))
+      .subscribe({
+        next: (r) => this.reservation.set(r),
+        error: (err: HttpErrorResponse) => {
+          // 403 et 404 : page introuvable ; autres erreurs : le toast global suffit
+          this.loadState.set(isHandledHttpError(err, 'load-reservation') ? 'notFound' : 'failed');
+        },
+      });
   }
 
   getConditionLabel(condition: string | null | undefined): string {
