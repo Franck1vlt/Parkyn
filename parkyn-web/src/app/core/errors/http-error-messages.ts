@@ -19,7 +19,10 @@ export type HttpAction =
   | 'update-vehicle'
   | 'update-vehicle-status'
   | 'update-user'
-  | 'delete-user';
+  | 'delete-user'
+  | 'search-vehicles'
+  | 'search-drivers'
+  | 'search-agents';
 
 const GENERIC_MESSAGE = 'Une erreur est survenue';
 const GENERIC_400_MESSAGE =
@@ -95,6 +98,9 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
     404: WRITE_DENIED_MESSAGE,
     409: "Cette action est impossible dans l'état actuel de l'utilisateur.",
   },
+  'search-vehicles': { 403: "Vous n'avez pas accès à la recherche de véhicules." },
+  'search-drivers': { 403: "Vous n'avez pas accès à la recherche de conducteurs." },
+  'search-agents': { 403: "Vous n'avez pas accès à la recherche d'agents." },
   'delete-vehicle': {
     403: "Vous n'avez pas le droit de supprimer ce véhicule.",
     404: "Ce véhicule n'existe plus.",
