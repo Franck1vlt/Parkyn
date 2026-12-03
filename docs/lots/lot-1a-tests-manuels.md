@@ -100,3 +100,31 @@ API coupée :
 
 20. `docker compose stop api`, puis, avec une modale ouverte (ex. remise des clés, modification du véhicule), valider.
     Attendu : toast « Serveur injoignable », modale toujours ouverte, saisie conservée. Relancer ensuite `docker compose start api` puis `docker compose restart nginx`.
+
+## D2-6 : listes de sélection et notifications du header
+
+Connecté en ADMIN (ou AGENT), avec quelques véhicules et conducteurs existants. Après chaque `docker compose start api`, faire `docker compose restart nginx`.
+
+Listes de sélection (`/reservations/new`, « Nouvelle réservation ») :
+
+1. Ouvrir le formulaire, puis `docker compose stop api`.
+2. Taper quelques lettres dans la recherche de véhicule.
+   Attendu : texte « Recherche impossible. Réessayez. » sous le champ, plus de « Recherche... » bloqué, aucun ancien résultat cliquable ; un seul toast global « Serveur injoignable ».
+3. Même test dans la recherche de conducteur.
+   Attendu : même message, mêmes résultats vidés.
+4. `docker compose start api`, puis `docker compose restart nginx`. Sans recharger la page, modifier le texte de recherche (véhicule, puis conducteur).
+   Attendu : le message disparaît, les résultats s'affichent, le choix d'un résultat fonctionne.
+
+Notifications du header :
+
+5. `docker compose stop api`, puis ouvrir le menu des notifications.
+   Attendu : « Impossible de charger les notifications. », pas « Aucune notification ».
+6. `docker compose start api`, `docker compose restart nginx`, rouvrir le menu (ou attendre le rechargement de 2 minutes).
+   Attendu : la liste des notifications est revenue, sans message d'erreur.
+7. Onglet Network filtré sur `notifications`, vider la liste, puis naviguer sur 5 pages différentes (tableau de bord, véhicules, utilisateurs, réservations, un détail) en moins de 2 minutes, puis attendre.
+   Attendu : une seule requête `/notifications` toutes les 2 minutes (et non 5), quel que soit le nombre de pages visitées.
+8. Se déconnecter, onglet Network ouvert sur `/login`, attendre plus de 2 minutes.
+   Attendu : aucune requête `/notifications` ne part sur `/login`.
+9. Avec une notification non lue, `docker compose stop api`, puis la marquer comme lue.
+   Attendu : toast global « Serveur injoignable », la notification reste non lue. Idem pour « Tout marquer comme lu ».
+10. Question Q-S8 (en attente) : si l'API répond `403` aux notifications, le toast « Accès refusé » revient à chaque rechargement. Constat à noter, pas de test possible sans changer les droits.

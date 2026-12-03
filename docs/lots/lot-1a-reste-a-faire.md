@@ -24,7 +24,7 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 
 - [x] F1 D2-4 : pages de détail en échec, page 404 dédiée (composant `NotFoundComponent` affiché en place par la page, URL inchangée, retour page précédente ou `/`). Décisions : 403 et 404 → page 404 sans toast ; 0, 5xx et 429 → toast global seul ; un seul état à 3 valeurs par page ; appels morts `loadVehicles()` et `loadUsers()` supprimés s'ils sont inutilisés ; seuls les `console.error` du chargement sont retirés ; pas de traitement du 400 côté front : le backend répond `404` pour un id mal formé (B5)
 - [x] F2 D2-5 (fait le 2026-12-03) : actions et modales des pages de détail, écran de remise des clés (kilométrage), le front cesse d'envoyer `conditionBefore`, `mileageStart` et `agentId`, `RESERVED` n'est plus envoyé comme statut, route `**` (URL inconnues, avec `NotFoundComponent`), correctifs ; points relevés en D2-4 : après une suppression réussie `details-vehicle` ne fait plus rien (`details-user` redirige vers `/users`), les actions de `details-vehicle` s'affichent pendant le chargement initial (état `ok` par défaut)
-- [ ] F3 D2-6 : listes de sélection et notifications du header
+- [x] F3 D2-6 (fait le 2026-12-03) : listes de sélection et notifications du header
 - [ ] F4 Fin de D2 : branche 422 de l'intercepteur, tableau des textes de toasts à relire par Franck, accessibilité des toasts, brouillon d'ADR « action = toast, champ = en ligne, ressource absente = page 404 », diagnostic `X-Request-Id` côté front
 - [ ] F5 E2 : documentation et job front de la CI
 - [ ] F6 D3 guards par permission (utilisateur authentifié mais non autorisé : page 404 ; session expirée ou révoquée : `/login`). Dépend de B1
@@ -56,7 +56,10 @@ Sécurité (rien n'est décidé sans lui ; les tâches concernées sont sautées
 
 - [ ] Q-S7 Après un 404 d'une action (véhicule, utilisateur), le front redirige vers la liste ; après un 403 il laisse la page. Cet écart permet de distinguer les deux cas (le texte du toast est le même). Redirection aussi sur 403, ou on assume l'écart ? (appliqué par défaut : écart assumé, à trancher)
 
+- [ ] Q-S8 Notifications du header : après un 403 sur `GET /notifications`, arrêter le rechargement toutes les 2 minutes pour la session (toast « Accès refusé » une seule fois, rouvrir le menu retente), ou continuer à relancer ? Pas fait tant que non tranché (reco : arrêter)
+
 Produit :
+- [ ] Q-P9 Header en panne (API coupée) : toast global à chaque relance (règle validée, appliquée par défaut, un toast fusionné « ×N » toutes les 2 minutes) ou toast seulement à la première panne puis silence jusqu'au retour de l'API (demande un nouveau mécanisme dans l'intercepteur) ? (reco du planner : seulement la première panne)
 - [x] Q-P3 Bouton « Annuler » une réservation (le 409 de remise y renvoie) : l'ajouter dans D2-5 ? (reco : oui). Pas fait tant que non tranché
 - [x] Q-P1 Remise des clés : champ kilométrage libre, message en ligne si inférieur au kilométrage du véhicule (appliqué par défaut)
 - [x] Q-P8 Libellés des 6 statuts de réservation : le champ `status` n'est utilisé que pour choisir les actions affichées, aucun badge de statut n'est ajouté (l'affichage du statut reste hors lot 1a)
