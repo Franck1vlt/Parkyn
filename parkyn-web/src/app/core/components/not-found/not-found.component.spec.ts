@@ -54,6 +54,20 @@ describe('NotFoundComponent', () => {
     expect(root()!.querySelector('h1, h2')?.textContent?.trim()).toBe('Page introuvable');
   });
 
+  // Le titre reçoit le focus à l'affichage pour annoncer la page aux lecteurs d'écran
+  it('moves the focus to the title when it is displayed', async () => {
+    await fixture.whenStable();
+
+    const title = root()!.querySelector('h1');
+    expect(title).not.toBeNull();
+    expect(document.activeElement).toBe(title);
+  });
+
+  // Focalisable par programme seulement : hors de l'ordre de tabulation
+  it('makes the title focusable by code only', () => {
+    expect(root()!.querySelector('h1')?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('shows the explanation text', () => {
     expect(root()).not.toBeNull();
     expect(root()!.textContent).toContain("Cette page est introuvable ou vous n'y avez pas accès.");

@@ -30,22 +30,25 @@
           Retour aux utilisateurs
         </button>
 
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            (click)="openUpdateModal()"
-            class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
-          >
-            Modifier
-          </button>
-          <button
-            type="button"
-            (click)="showDeleteModal.set(true)"
-            class="text-white bg-red-600 hover:bg-red-700 focus:ring-4 focus:ring-red-300 shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
-          >
-            Supprimer
-          </button>
-        </div>
+        <!-- Actions affichées seulement quand l'utilisateur est chargé -->
+        @if (user()) {
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="openUpdateModal()"
+              class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+            >
+              Modifier
+            </button>
+            <button
+              type="button"
+              (click)="showDeleteModal.set(true)"
+              class="text-white bg-red-600 hover:bg-red-700 focus:ring-4 focus:ring-red-300 shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+            >
+              Supprimer
+            </button>
+          </div>
+        }
       </div>
 
       <!-- Informations de l'utilisateur -->
@@ -296,8 +299,9 @@
             </button>
             <button
               type="button"
-              (click)="deleteUser(user()!.id); showDeleteModal.set(false)"
-              class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700"
+              [disabled]="isSubmitting()"
+              (click)="deleteUser(user()!.id)"
+              class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
             >
               Supprimer
             </button>

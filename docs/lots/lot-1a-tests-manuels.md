@@ -33,3 +33,70 @@ Les ids ci-dessous sont à prendre dans la liste (clic sur une ligne) ou en base
    Attendu : redirection vers `/`.
 9. Détail normal : ouvrir le détail d'un véhicule, d'un utilisateur, d'une réservation existants de son entreprise.
    Attendu : aucun toast, toutes les informations et les actions habituelles s'affichent (pour un véhicule : ses réservations aussi).
+
+## D2-5 : actions des pages de détail, remise des clés, annulation, route `**`
+
+Connecté en ADMIN, avec un véhicule `AVAILABLE` sans réservation, un véhicule avec une réservation à venir ou en cours, une réservation `AWAITING_HANDOVER`, une réservation `IN_PROGRESS` et un utilisateur sans importance (pas le sien).
+
+Remise des clés (`/reservations/<id>` d'une réservation `AWAITING_HANDOVER`) :
+
+1. Ouvrir la réservation.
+   Attendu : bouton « Remettre les clés » visible ; kilométrage de départ affiché (tiret s'il est nul).
+2. Cliquer sur « Remettre les clés », saisir `-1`, puis `10,5` (ou `10.5`).
+   Attendu : valeur refusée (message ou bouton de validation inactif), aucun appel `PATCH` dans l'onglet Network.
+3. Saisir un kilométrage inférieur à celui du véhicule, valider.
+   Attendu : message en ligne dans la modale (modale toujours ouverte), pas de toast d'erreur du serveur.
+4. Saisir `0` sur un véhicule dont le kilométrage est 0 (ou un kilométrage valide ≥ celui du véhicule), valider.
+   Attendu : `0` est accepté par le formulaire ; en cas de succès, la modale se ferme, le statut passe à « En cours » et le bouton « Clôturer » remplace « Remettre les clés ».
+
+Clôture (réservation `IN_PROGRESS`) :
+
+5. Cliquer sur « Clôturer », laisser les champs obligatoires vides ou saisir une valeur invalide.
+   Attendu : validations côté client, envoi bloqué.
+6. Remplir correctement et valider.
+   Attendu : la réservation passe à terminée, plus d'action « Clôturer ».
+
+Annulation (réservation `UPCOMING`, `ON_HOLD` ou `AWAITING_HANDOVER`) :
+
+7. Cliquer sur « Annuler » (réservation).
+   Attendu : demande de confirmation ; refuser la confirmation ne change rien.
+8. Confirmer.
+   Attendu : succès sans erreur ; plus aucune action d'annulation ni de remise des clés ensuite. Connu : le badge peut afficher encore « En cours » (affichage du statut hors lot 1a).
+
+Création de réservation :
+
+9. Ouvrir le formulaire de création d'une réservation.
+   Attendu : plus de champ état du véhicule, kilométrage ni agent. Onglet Network : le corps du `POST /reservations` ne contient ni `condition_before`, ni `mileage_start`, ni `agent_id`.
+
+Véhicule (`/vehicles/<id>`) :
+
+10. Pendant le chargement (ralentir le réseau dans les outils du navigateur), observer la page.
+    Attendu : aucune action (Modifier, Supprimer, statut) tant que le véhicule n'est pas chargé.
+11. Supprimer le véhicule qui a une réservation à venir ou en cours.
+    Attendu : toast « Ce véhicule a des réservations à venir ou en cours : annulez-les avant de le supprimer. » ; on reste sur la page.
+12. Supprimer le véhicule sans réservation.
+    Attendu : redirection vers `/vehicles`, le véhicule n'est plus dans la liste.
+13. Modifier un véhicule en saisissant une valeur refusée par le serveur (par exemple une plaque vide ou un kilométrage invalide si le formulaire le permet).
+    Attendu : message en ligne sous le champ (ou alerte en haut de la modale pour une clé inconnue), modale ouverte.
+14. Passer un véhicule en maintenance, puis le remettre disponible.
+    Attendu : le statut change à chaque fois, sans toast d'erreur.
+
+Utilisateur (`/users/<id>`) :
+
+15. Supprimer (désactiver) un autre utilisateur.
+    Attendu : redirection vers `/users` ; un double clic rapide n'envoie qu'une seule requête.
+16. Se supprimer soi-même. EN ATTENTE de la tâche backend B9 (aujourd'hui l'API accepte, l'ADMIN se désactive lui-même). Attendu après B9 : `409` et toast « Cette action est impossible dans l'état actuel de l'utilisateur. ». À rejouer après B9 et noter la différence.
+
+URL inconnues (route `**`) :
+
+17. Sans session (fenêtre privée), ouvrir `http://localhost/n-importe-quoi`.
+    Attendu : redirection vers `/login` (aucune page 404 visible sans session).
+18. Connecté, ouvrir `http://localhost/n-importe-quoi`.
+    Attendu : header, puis page « Page introuvable » avec « Retour » et « Accueil », URL inchangée.
+19. Au clavier : arriver sur la page 404 (URL inconnue, puis un id inexistant `/vehicles/00000000-0000-4000-8000-000000000000`, idem pour `/users/...` et `/reservations/...`), appuyer sur Tab.
+    Attendu : le focus est sur le titre « Page introuvable » à l'arrivée (contour visible ou lecteur d'écran qui l'annonce) ; le premier Tab va ensuite au premier élément interactif.
+
+API coupée :
+
+20. `docker compose stop api`, puis, avec une modale ouverte (ex. remise des clés, modification du véhicule), valider.
+    Attendu : toast « Serveur injoignable », modale toujours ouverte, saisie conservée. Relancer ensuite `docker compose start api` puis `docker compose restart nginx`.

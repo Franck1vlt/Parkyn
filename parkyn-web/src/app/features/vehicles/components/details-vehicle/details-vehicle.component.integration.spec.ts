@@ -138,6 +138,18 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
+    // Le lecteur d'écran est dirigé vers le titre de la page affichée en place
+    it.each([403, 404])('focuses the not-found title on a %i', async (status: number) => {
+      await open();
+
+      answerVehicle(status);
+      await settle();
+
+      const title = byId('not-found')?.querySelector('h1');
+      expect(title).toBeTruthy();
+      expect(document.activeElement).toBe(title);
+    });
+
     // Le statut est déclaré géré : l'intercepteur ne toaste pas
     it.each([403, 404])('shows no toast on a %i', async (status: number) => {
       await open();

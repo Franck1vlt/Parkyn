@@ -16,17 +16,50 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - [x] B6 Fermé : Franck a choisi la correction côté front (F8, option a). Aucun changement backend, `CsrfTest` inchangé
 - [ ] B7 EN DERNIER, après accord explicite de Franck : Contract Flyway (supprimer `users.is_active`, `refresh_tokens`, `DEFAULT` temporaires de `users.status` et `tenant_id`, ancien `UNIQUE` sensible à la casse sur `users.email`, valeur `RESERVED`, DTO de réservation `conditionBefore` / `mileageStart` / `agentId`). Une migration par étape. À faire seulement après F2 (le front ne les envoie plus)
 - [ ] B8 E2 : séparer tests unitaires et d'intégration (Surefire / Failsafe) et job backend de la CI
+- [ ] B9 Un utilisateur ne peut pas se désactiver lui-même (`DELETE /users/{id}` et `PATCH` avec `active: false` sur son propre id) : refus en `409`
+- [ ] B10 Le dernier administrateur actif d'un tenant ne peut ni être désactivé ni perdre son rôle ADMIN : refus en `409`, même corps pour tous les refus. Décision par permissions et `user_roles`, jamais par l'enum `User.Role` (invariant 2)
+- [ ] B11 Décidé par Franck : `UserUpdateRequest.password` validé à 12 caractères minimum et 20 maximum quand le champ est présent. À confirmer avec Franck avant de toucher l'inscription (12 à 128) et `POST /users` : même règle sur les trois entrées pour rester cohérent (question ouverte, voir Q-S6)
 
 ## Frontend
 
 - [x] F1 D2-4 : pages de détail en échec, page 404 dédiée (composant `NotFoundComponent` affiché en place par la page, URL inchangée, retour page précédente ou `/`). Décisions : 403 et 404 → page 404 sans toast ; 0, 5xx et 429 → toast global seul ; un seul état à 3 valeurs par page ; appels morts `loadVehicles()` et `loadUsers()` supprimés s'ils sont inutilisés ; seuls les `console.error` du chargement sont retirés ; pas de traitement du 400 côté front : le backend répond `404` pour un id mal formé (B5)
-- [ ] F2 D2-5 : actions et modales des pages de détail, écran de remise des clés (kilométrage), le front cesse d'envoyer `conditionBefore`, `mileageStart` et `agentId`, `RESERVED` n'est plus envoyé comme statut, route `**` (URL inconnues, avec `NotFoundComponent`), correctifs ; points relevés en D2-4 : après une suppression réussie `details-vehicle` ne fait plus rien (`details-user` redirige vers `/users`), les actions de `details-vehicle` s'affichent pendant le chargement initial (état `ok` par défaut)
+- [x] F2 D2-5 (fait le 2026-12-03) : actions et modales des pages de détail, écran de remise des clés (kilométrage), le front cesse d'envoyer `conditionBefore`, `mileageStart` et `agentId`, `RESERVED` n'est plus envoyé comme statut, route `**` (URL inconnues, avec `NotFoundComponent`), correctifs ; points relevés en D2-4 : après une suppression réussie `details-vehicle` ne fait plus rien (`details-user` redirige vers `/users`), les actions de `details-vehicle` s'affichent pendant le chargement initial (état `ok` par défaut)
 - [ ] F3 D2-6 : listes de sélection et notifications du header
 - [ ] F4 Fin de D2 : branche 422 de l'intercepteur, tableau des textes de toasts à relire par Franck, accessibilité des toasts, brouillon d'ADR « action = toast, champ = en ligne, ressource absente = page 404 », diagnostic `X-Request-Id` côté front
 - [ ] F5 E2 : documentation et job front de la CI
 - [ ] F6 D3 guards par permission (utilisateur authentifié mais non autorisé : page 404 ; session expirée ou révoquée : `/login`). Dépend de B1
 - [ ] F7 D4 page « Mes sessions » (dépend de F6 pour le routage) : une carte par appareil (système et navigateur en clair, ex. « Windows · Chrome », « iOS · iPhone · Safari », « Android · Samsung Internet »), « Connecté le », badge « Cet appareil » ; pas d'adresse IP sur la page en production (visible seulement en développement, hors production) ; révocation appareil par appareil ou de tous les autres appareils, avec confirmation ; pas de bouton sur l'appareil courant (logout du menu) ; échec de chargement en ligne, toast si la révocation échoue
 - [x] F8 403 « Accès refusé » au premier chargement de `/login` : décision de Franck (option a) : `restoreSession()` n'appelle pas `POST /auth/refresh` quand le cookie `XSRF-TOKEN` est absent (aucune session ne peut exister)
+
+## Décisions de Franck (D2-5, 2026-12-03)
+
+- Route `**` (URL inconnues) : protégée par `AuthGuard` (sans session : `/login`)
+- Toasts d'action : un 403 ne révèle jamais sa cause (plusieurs causes) ; 403 et 404 partagent UN texte général « Action impossible : élément introuvable ou accès refusé. » pour les actions de réservation (D2-5) ; à harmoniser pour les actions déjà faites (suppression de véhicule, créations) lors du tour des toasts (F4)
+- Modale « Modifier » d'un utilisateur : laissée telle quelle pour l'instant (aucune réparation)
+- Annulation d'une réservation : ajoutée à D2-5
+- Remise des clés : champ kilométrage libre ; `status` des réservations utilisé seulement pour choisir les actions (pas de badge)
+- Protéger côté backend (voir B9 à B11) pour que ces cas n'arrivent pas
+
+## Rappels backend (décision de Franck sur Q-S5)
+
+- Rappel B4 : email déjà pris sur `updateUserById` → `409`. Plaque en doublon : toujours hors besoin pour l'instant (décision antérieure de Franck)
+
+## Questions en attente de Franck (D2-5)
+
+Sécurité (rien n'est décidé sans lui ; les tâches concernées sont sautées ; [x] = répondu, voir « Décisions ») :
+- [x] Q-S1 Route `**` (URL inconnues) : protégée par `AuthGuard` (reco : oui, l'en-tête fait des appels authentifiés) ou page sans en-tête accessible sans session ? Bloque le cycle « route `**` »
+- [x] Q-S3 Toasts d'action : textes distincts « pas le droit » (403) et « n'existe plus » (404), comme pour la suppression de véhicule du lot 1 ? Appliqué par défaut (même précédent), à confirmer
+- [x] Q-S4 Modale « Modifier » d'un utilisateur : les champs `password` / `confirmPassword` du template n'existent pas dans le formulaire (modale probablement cassée) et le rôle est un champ texte libre. Retirer les deux champs mot de passe et passer le rôle en sélecteur ? (touche aux rôles : invariant 2). Bloque la réparation de cette modale
+- [x] Q-S5 Points backend repérés (à décider, hors D2) : email modifiable sans contrôle d'unicité (500 probable, voir B4), un admin peut se désactiver lui-même et rien ne protège le dernier admin, `UserUpdateRequest.password` sans validation, plaque en doublon (500)
+
+- [ ] Q-S6 Mot de passe : la limite haute de 20 caractères s'applique-t-elle aussi à l'inscription publique (aujourd'hui 12 à 128) et à `POST /users` ? Un plafond bas refuse les phrases de passe ; les comptes existants dont le mot de passe dépasse 20 caractères ne seraient pas touchés à la connexion
+
+- [ ] Q-S7 Après un 404 d'une action (véhicule, utilisateur), le front redirige vers la liste ; après un 403 il laisse la page. Cet écart permet de distinguer les deux cas (le texte du toast est le même). Redirection aussi sur 403, ou on assume l'écart ? (appliqué par défaut : écart assumé, à trancher)
+
+Produit :
+- [x] Q-P3 Bouton « Annuler » une réservation (le 409 de remise y renvoie) : l'ajouter dans D2-5 ? (reco : oui). Pas fait tant que non tranché
+- [x] Q-P1 Remise des clés : champ kilométrage libre, message en ligne si inférieur au kilométrage du véhicule (appliqué par défaut)
+- [x] Q-P8 Libellés des 6 statuts de réservation : le champ `status` n'est utilisé que pour choisir les actions affichées, aucun badge de statut n'est ajouté (l'affichage du statut reste hors lot 1a)
 
 ## Hors lot 1a (noté)
 

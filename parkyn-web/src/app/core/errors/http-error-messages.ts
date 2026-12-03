@@ -90,7 +90,11 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
     422: "Ce changement de statut n'est pas possible dans l'état actuel du véhicule.",
   },
   'update-user': {},
-  'delete-user': {},
+  'delete-user': {
+    403: WRITE_DENIED_MESSAGE,
+    404: WRITE_DENIED_MESSAGE,
+    409: "Cette action est impossible dans l'état actuel de l'utilisateur.",
+  },
   'delete-vehicle': {
     403: "Vous n'avez pas le droit de supprimer ce véhicule.",
     404: "Ce véhicule n'existe plus.",
