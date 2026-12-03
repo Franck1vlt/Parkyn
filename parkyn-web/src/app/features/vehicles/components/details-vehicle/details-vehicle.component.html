@@ -29,41 +29,46 @@
           Retour aux véhicules
         </button>
 
-        <div class="flex items-center gap-2">
-          @if (vehicle()?.status === 'AVAILABLE') {
-            <!-- bouton maintenance -->
+        <!-- Actions : seulement quand le véhicule est chargé -->
+        @if (vehicle()) {
+          <div class="flex items-center gap-2">
+            @if (vehicle()?.status === 'AVAILABLE') {
+              <!-- bouton maintenance -->
+              <button
+                type="button"
+                [disabled]="isSubmitting()"
+                (click)="updateStatus('MAINTENANCE')"
+                class="text-white bg-gray-500 hover:bg-gray-600 focus:ring-4 focus:ring-gray-300 shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+              >
+                Mettre en maintenance
+              </button>
+            } @else if (vehicle()?.status === 'MAINTENANCE') {
+              <!-- bouton disponible -->
+              <button
+                type="button"
+                [disabled]="isSubmitting()"
+                (click)="updateStatus('AVAILABLE')"
+                class="text-white bg-gray-500 hover:bg-gray-600 focus:ring-4 focus:ring-gray-300 shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+              >
+                Rendre disponible
+              </button>
+            }
             <button
               type="button"
-              (click)="updateStatus('MAINTENANCE')"
-              class="text-white bg-gray-500 hover:bg-gray-600 focus:ring-4 focus:ring-gray-300 shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+              (click)="openUpdateModal()"
+              class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
             >
-              Mettre en maintenance
+              Modifier
             </button>
-          } @else if (vehicle()?.status === 'MAINTENANCE') {
-            <!-- bouton disponible -->
             <button
               type="button"
-              (click)="updateStatus('AVAILABLE')"
-              class="text-white bg-gray-500 hover:bg-gray-600 focus:ring-4 focus:ring-gray-300 shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+              (click)="showDeleteModal.set(true)"
+              class="text-white bg-red-600 hover:bg-red-700 focus:ring-4 focus:ring-red-300 shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
             >
-              Rendre disponible
+              Supprimer
             </button>
-          }
-          <button
-            type="button"
-            (click)="openUpdateModal()"
-            class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
-          >
-            Modifier
-          </button>
-          <button
-            type="button"
-            (click)="showDeleteModal.set(true)"
-            class="text-white bg-red-600 hover:bg-red-700 focus:ring-4 focus:ring-red-300 shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
-          >
-            Supprimer
-          </button>
-        </div>
+          </div>
+        }
       </div>
 
       <!-- Informations du véhicule -->
@@ -229,58 +234,95 @@
         <h3 class="text-lg font-semibold text-gray-800 mb-2">Modifier le véhicule</h3>
         <p class="text-gray-500 text-sm mb-6">Êtes-vous sûr de vouloir modifier ce véhicule ?</p>
         <form [formGroup]="vehicleUpdateForm" (ngSubmit)="onSubmit()">
+          @if (alertMessages().length) {
+            <div
+              role="alert"
+              data-testid="modal-alert"
+              class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+            >
+              @for (message of alertMessages(); track $index) {
+                <p>{{ message }}</p>
+              }
+            </div>
+          }
           <div class="grid grid-cols-2 gap-4 mb-6">
             <div>
+              @let brandErrors = fieldErrors('brand');
               <label class="block mb-1.5 text-sm font-medium text-gray-700">Marque</label>
               <input
                 type="text"
                 formControlName="brand"
+                [attr.aria-invalid]="brandErrors.length > 0"
+                [attr.aria-describedby]="brandErrors.length ? 'brand-error' : null"
                 class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
+              <app-inline-error [id]="'brand-error'" [messages]="brandErrors" />
             </div>
             <div>
+              @let modelErrors = fieldErrors('model');
               <label class="block mb-1.5 text-sm font-medium text-gray-700">Modèle</label>
               <input
                 type="text"
                 formControlName="model"
+                [attr.aria-invalid]="modelErrors.length > 0"
+                [attr.aria-describedby]="modelErrors.length ? 'model-error' : null"
                 class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
+              <app-inline-error [id]="'model-error'" [messages]="modelErrors" />
             </div>
             <div>
+              @let plateNumberErrors = fieldErrors('plateNumber');
               <label class="block mb-1.5 text-sm font-medium text-gray-700">Immatriculation</label>
               <input
                 type="text"
                 formControlName="plateNumber"
+                [attr.aria-invalid]="plateNumberErrors.length > 0"
+                [attr.aria-describedby]="plateNumberErrors.length ? 'plateNumber-error' : null"
                 class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
+              <app-inline-error [id]="'plateNumber-error'" [messages]="plateNumberErrors" />
             </div>
             <div>
+              @let yearErrors = fieldErrors('year');
               <label class="block mb-1.5 text-sm font-medium text-gray-700">Année</label>
               <input
                 type="number"
                 formControlName="year"
+                [attr.aria-invalid]="yearErrors.length > 0"
+                [attr.aria-describedby]="yearErrors.length ? 'year-error' : null"
                 class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
+              <app-inline-error [id]="'year-error'" [messages]="yearErrors" />
             </div>
             <div>
+              @let mileageKMErrors = fieldErrors('mileageKM');
               <label class="block mb-1.5 text-sm font-medium text-gray-700">Kilométrage</label>
               <input
                 type="number"
                 formControlName="mileageKM"
+                [attr.aria-invalid]="mileageKMErrors.length > 0"
+                [attr.aria-describedby]="mileageKMErrors.length ? 'mileageKM-error' : null"
                 class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
+              <app-inline-error [id]="'mileageKM-error'" [messages]="mileageKMErrors" />
             </div>
             <div>
               <label class="block mb-1.5 text-sm font-medium text-gray-700">Etat du véhicule</label>
               <app-condition-select (conditionChange)="onConditionChange($event)" />
             </div>
             <div>
+              @let commissionedAtErrors = fieldErrors('commissionedAt');
               <label class="block mb-1.5 text-sm font-medium text-gray-700">Mise en service</label>
               <input
                 type="date"
                 formControlName="commissionedAt"
+                [attr.aria-invalid]="commissionedAtErrors.length > 0"
+                [attr.aria-describedby]="
+                  commissionedAtErrors.length ? 'commissionedAt-error' : null
+                "
                 class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
+              <app-inline-error [id]="'commissionedAt-error'" [messages]="commissionedAtErrors" />
             </div>
           </div>
 
@@ -294,7 +336,8 @@
             </button>
             <button
               type="submit"
-              class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-green-500 hover:bg-green-600"
+              [disabled]="isSubmitting()"
+              class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-green-500 hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Enregistrer
             </button>
@@ -320,7 +363,8 @@
           </button>
           <button
             type="button"
-            (click)="deleteVehicle(vehicle()!.id); showDeleteModal.set(false)"
+            [disabled]="isSubmitting()"
+            (click)="deleteVehicle()"
             class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700"
           >
             Supprimer
