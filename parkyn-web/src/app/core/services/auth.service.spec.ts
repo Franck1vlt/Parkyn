@@ -1,9 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
+import { ErrorInterceptor } from '../interceptors/error.interceptor';
 import { HANDLED_BY_SCREEN, HANDLED_STATUSES } from '../interceptors/error-handling';
+import { ToastService } from './toast.service';
 import { AuthService, CurrentUser, LoginResponse } from './auth.service';
 
 describe('AuthService', () => {
@@ -51,9 +53,22 @@ describe('AuthService', () => {
     httpMock.expectOne(`${API}/me`).flush(user);
   }
 
+  // Pose le cookie lisible du double-submit CSRF, comme le serveur au login
+  function setXsrfCookie(): void {
+    document.cookie = 'XSRF-TOKEN=csrf-1; path=/';
+  }
+
+  function clearXsrfCookie(): void {
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+  }
+
+  // Part d'un navigateur neuf : aucun cookie hérité d'un autre test
+  beforeEach(() => clearXsrfCookie());
+
   afterEach(() => {
     httpMock.verify();
     localStorage.clear();
+    clearXsrfCookie();
   });
 
   describe('login', () => {
@@ -128,8 +143,28 @@ describe('AuthService', () => {
   });
 
   describe('restoreSession', () => {
-    // Cookie valide : refresh silencieux puis chargement du profil
+    // Sans cookie XSRF-TOKEN aucune session n'existe : pas de requête, démarrage déconnecté
+    it('sends no request and starts signed out when the XSRF-TOKEN cookie is absent', async () => {
+      const auth = createService();
+
+      const done = auth.restoreSession();
+      // Une requête envoyée à tort est refermée pour ne pas bloquer la promesse
+      const sent = httpMock.match(`${API}/refresh`);
+      sent.forEach((request) => request.flush(null, { status: 403, statusText: 'Forbidden' }));
+      expect(sent).toHaveLength(0);
+      await expect(done).resolves.toBeUndefined();
+
+      httpMock.expectNone(`${API}/me`);
+      httpMock.expectNone(`${API}/logout`);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(auth.getAccessToken()).toBeNull();
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(auth.currentUser).toBeNull();
+    });
+
+    // Cookie XSRF-TOKEN présent : refresh silencieux puis chargement du profil
     it('restores the access token and the user from the refresh cookie', async () => {
+      setXsrfCookie();
       const auth = createService();
 
       const done = auth.restoreSession();
@@ -146,6 +181,7 @@ describe('AuthService', () => {
 
     // Pas de session : démarre déconnecté, sans logout ni redirection (pages publiques)
     it('starts signed out without logout nor redirect when the refresh is refused', async () => {
+      setXsrfCookie();
       const auth = createService();
 
       const done = auth.restoreSession();
@@ -160,6 +196,7 @@ describe('AuthService', () => {
 
     // Profil introuvable après le refresh : la session n'est pas gardée à moitié
     it('drops the session when the profile cannot be loaded', async () => {
+      setXsrfCookie();
       const auth = createService();
 
       const done = auth.restoreSession();
@@ -170,6 +207,55 @@ describe('AuthService', () => {
       expect(auth.getAccessToken()).toBeNull();
       expect(auth.currentUser).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('restoreSession with the error interceptor', () => {
+    let show: ReturnType<typeof vi.spyOn>;
+
+    // Même service qu'en production : les erreurs HTTP passent par le vrai ErrorInterceptor
+    function createServiceWithInterceptor(): AuthService {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withInterceptors([ErrorInterceptor])),
+          provideHttpClientTesting(),
+          provideRouter([]),
+        ],
+      });
+      httpMock = TestBed.inject(HttpTestingController);
+      navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      show = vi.spyOn(TestBed.inject(ToastService), 'show');
+      return TestBed.inject(AuthService);
+    }
+
+    // Premier chargement sans cookie : le serveur répondrait 403, aucun toast ne doit apparaître
+    it('shows no toast on a fresh browser without the XSRF-TOKEN cookie', async () => {
+      const auth = createServiceWithInterceptor();
+
+      const done = auth.restoreSession();
+      // Si une requête part malgré tout, le serveur la refuse comme sans cookie XSRF
+      httpMock
+        .match(`${API}/refresh`)
+        .forEach((request) => request.flush(null, { status: 403, statusText: 'Forbidden' }));
+      await expect(done).resolves.toBeUndefined();
+
+      expect(show).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(auth.isAuthenticated()).toBe(false);
+    });
+
+    // Cookie présent mais refresh token expiré : le 401 reste silencieux
+    it('shows no toast and no redirect when the refresh is refused with a 401', async () => {
+      setXsrfCookie();
+      const auth = createServiceWithInterceptor();
+
+      const done = auth.restoreSession();
+      httpMock.expectOne(`${API}/refresh`).flush(null, { status: 401, statusText: 'Unauthorized' });
+      await expect(done).resolves.toBeUndefined();
+
+      expect(show).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(auth.isAuthenticated()).toBe(false);
     });
   });
 

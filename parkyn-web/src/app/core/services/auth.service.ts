@@ -109,6 +109,11 @@ export class AuthService {
 
   // Au démarrage : retrouve la session depuis le cookie ; échec = déconnecté, sans logout ni redirection
   restoreSession(): Promise<void> {
+    // Sans cookie XSRF-TOKEN, aucune session n'existe : inutile d'appeler le serveur (il répondrait 403)
+    if (!this.hasXsrfCookie()) {
+      this.clearLocalSession();
+      return Promise.resolve();
+    }
     return firstValueFrom(
       this.http.post<LoginResponse>(`${this.API_URL}/refresh`, {}).pipe(
         tap((response) => this.storeToken(response)),
@@ -179,6 +184,11 @@ export class AuthService {
     [this.ACCESS_TOKEN_KEY, this.REFRESH_TOKEN_KEY, this.USER_KEY].forEach((key) =>
       localStorage.removeItem(key),
     );
+  }
+
+  // Nom exact du cookie : "MY-XSRF-TOKEN=" ne doit pas compter
+  private hasXsrfCookie(): boolean {
+    return document.cookie.split(';').some((part) => part.trim().startsWith('XSRF-TOKEN='));
   }
 
   private hasSession(): boolean {
