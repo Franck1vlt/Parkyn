@@ -72,16 +72,24 @@ export class VehicleService {
     return this.http.get<VehicleResponse>(`${this.API_URL}/${id}`, { context });
   }
 
-  updateVehicleById(id: string, request: VehicleUpdateRequest): Observable<VehicleResponse> {
-    return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}`, request);
+  updateVehicleById(
+    id: string,
+    request: VehicleUpdateRequest,
+    context?: HttpContext,
+  ): Observable<VehicleResponse> {
+    return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}`, request, { context });
   }
 
   deleteVehicleById(id: string, context?: HttpContext): Observable<void> {
     return this.http.delete<void>(`${this.API_URL}/${id}`, { context });
   }
 
-  updateVehicleStatus(id: string, request: VehicleStatusRequest): Observable<VehicleResponse> {
-    return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}/status`, request);
+  updateVehicleStatus(
+    id: string,
+    request: VehicleStatusRequest,
+    context?: HttpContext,
+  ): Observable<VehicleResponse> {
+    return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}/status`, request, { context });
   }
 
   searchVehicles(query: string): Observable<Page<VehicleResponse>> {

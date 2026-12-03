@@ -79,8 +79,16 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
     404: WRITE_DENIED_MESSAGE,
     409: 'Cette réservation ne peut plus être annulée (véhicule déjà remis ou réservation déjà clôturée).',
   },
-  'update-vehicle': {},
-  'update-vehicle-status': {},
+  'update-vehicle': {
+    400: "Les informations du véhicule n'ont pas pu être validées.",
+    403: WRITE_DENIED_MESSAGE,
+    404: WRITE_DENIED_MESSAGE,
+  },
+  'update-vehicle-status': {
+    403: WRITE_DENIED_MESSAGE,
+    404: WRITE_DENIED_MESSAGE,
+    422: "Ce changement de statut n'est pas possible dans l'état actuel du véhicule.",
+  },
   'update-user': {},
   'delete-user': {},
   'delete-vehicle': {

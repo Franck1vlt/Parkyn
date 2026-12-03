@@ -4,6 +4,7 @@ import {
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -11,6 +12,10 @@ import { environment } from '../../../../../environments/environment';
 import { ErrorInterceptor } from '../../../../core/interceptors/error.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
 import { DetailsVehicleComponent } from './details-vehicle.component';
+
+// Page d'arrivée vide : la liste réelle ferait ses propres appels HTTP
+@Component({ selector: 'app-vehicles-stub', template: '' })
+class VehiclesStubComponent {}
 
 describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
   const vehiclesUrl = `${environment.apiUrl}/vehicles`;
@@ -52,7 +57,10 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       providers: [
         provideHttpClient(withInterceptors([ErrorInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([{ path: 'vehicles/:id', component: DetailsVehicleComponent }]),
+        provideRouter([
+          { path: 'vehicles', component: VehiclesStubComponent },
+          { path: 'vehicles/:id', component: DetailsVehicleComponent },
+        ]),
       ],
     }).compileComponents();
 
@@ -254,6 +262,552 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       expect(byId('not-found')).toBeNull();
       expect(host.textContent).toContain('Renault Clio');
     });
+  });
+
+  const isUpdate = (r: HttpRequest<unknown>) => r.method === 'PATCH' && r.url === vehicleUrl;
+  const isStatus = (r: HttpRequest<unknown>) =>
+    r.method === 'PATCH' && r.url === `${vehicleUrl}/status`;
+  const isDelete = (r: HttpRequest<unknown>) => r.method === 'DELETE' && r.url === vehicleUrl;
+
+  const MAINTENANCE = 'Mettre en maintenance';
+  const MAKE_AVAILABLE = 'Rendre disponible';
+  // Même texte pour 403 et 404 : un refus ne révèle pas sa cause
+  const ACTION_DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
+  const DELETE_FORBIDDEN_TEXT = "Vous n'avez pas le droit de supprimer ce véhicule.";
+  const DELETE_NOT_FOUND_TEXT = "Ce véhicule n'existe plus.";
+  const DELETE_CONFLICT_TEXT =
+    'Ce véhicule a des réservations à venir ou en cours : annulez-les avant de le supprimer.';
+  const UPDATE_ALERT_TEXT = "Les informations du véhicule n'ont pas pu être validées.";
+  const STATUS_CONFLICT_TEXT =
+    "Ce changement de statut n'est pas possible dans l'état actuel du véhicule.";
+  const OK = { status: 200, statusText: 'OK' };
+
+  // Ouvre la page et affiche un véhicule avec les valeurs demandées
+  async function openWith(overrides: object = {}): Promise<void> {
+    await open();
+    httpMock.expectOne(isVehicle).flush({ ...vehicle, ...overrides }, OK);
+    closeSideRequests();
+  }
+
+  // Laisse le routeur terminer une éventuelle redirection
+  async function settle(): Promise<void> {
+    // whenStable ne rend jamais la main avec les timers simulés : on laisse la navigation se terminer
+    await vi.advanceTimersByTimeAsync(0);
+    harness.detectChanges();
+  }
+
+  // Referme les rechargements éventuels du véhicule et renvoie leur nombre
+  function closeReloads(body: object = vehicle): number {
+    const reloads = httpMock.match(isVehicle);
+    reloads.forEach((reload: TestRequest) => reload.flush(body, OK));
+    closeSideRequests();
+    return reloads.length;
+  }
+
+  async function answerAction(
+    isCall: (r: HttpRequest<unknown>) => boolean,
+    body: object | string | null,
+    status: number,
+  ): Promise<void> {
+    const request = httpMock.expectOne(isCall);
+    if (status === 0) {
+      request.error(new ProgressEvent('error'));
+    } else {
+      request.flush(body, { status, statusText: 'Status' });
+    }
+    harness.detectChanges();
+    await settle();
+  }
+
+  function toasts(): unknown[] {
+    return show.mock.calls.map((call: unknown[]) => call[0]);
+  }
+
+  function findButton(label: string, scope: ParentNode = host): HTMLButtonElement | undefined {
+    return Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).find(
+      (candidate: HTMLButtonElement) => candidate.textContent?.trim() === label,
+    );
+  }
+
+  function clickButton(label: string, scope: ParentNode = host): void {
+    const button = findButton(label, scope);
+    expect(button, `bouton « ${label} » introuvable`).toBeDefined();
+    button!.click();
+    harness.detectChanges();
+  }
+
+  function sortedActions(): string[] {
+    return visibleActions().sort();
+  }
+
+  function control(name: string): HTMLInputElement | null {
+    return host.querySelector<HTMLInputElement>(`[formControlName="${name}"]`);
+  }
+
+  function fill(name: string, value: string): void {
+    const element = control(name);
+    expect(element, `champ ${name} introuvable`).not.toBeNull();
+    element!.value = value;
+    element!.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+  }
+
+  // Messages affichés sous un champ, retrouvés par l'aria-describedby de son champ
+  function errorsOf(name: string): string[] {
+    const id = control(name)?.getAttribute('aria-describedby');
+    if (!id) return [];
+    return Array.from(host.querySelectorAll(`div[id="${id}"] p[role="alert"]`)).map(
+      (p: Element) => p.textContent?.trim() ?? '',
+    );
+  }
+
+  // La modale de modification est la seule à contenir un formulaire
+  function updateModalOpen(): boolean {
+    return host.querySelector('form') !== null;
+  }
+
+  function modalSubmitButton(): HTMLButtonElement {
+    return host.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
+  }
+
+  function submitUpdate(): void {
+    host.querySelector('form')!.dispatchEvent(new Event('submit'));
+    harness.detectChanges();
+  }
+
+  function submitUpdateTwice(): void {
+    const form = host.querySelector('form')!;
+    form.dispatchEvent(new Event('submit'));
+    form.dispatchEvent(new Event('submit'));
+    harness.detectChanges();
+  }
+
+  async function startUpdate(): Promise<void> {
+    await openWith();
+    clickButton('Modifier');
+    expect(updateModalOpen()).toBe(true);
+    fill('brand', 'Peugeot');
+    fill('model', '208');
+  }
+
+  // La modale de suppression est retrouvée par son titre
+  function deleteModal(): HTMLElement | null {
+    const title = Array.from(host.querySelectorAll('h3')).find(
+      (h: Element) => h.textContent?.trim() === 'Supprimer le véhicule',
+    );
+    return title?.parentElement ?? null;
+  }
+
+  async function startDelete(): Promise<void> {
+    await openWith();
+    clickButton('Supprimer');
+    expect(deleteModal(), 'modale de suppression introuvable').not.toBeNull();
+  }
+
+  function confirmDelete(): void {
+    clickButton('Supprimer', deleteModal()!);
+  }
+
+  function confirmDeleteTwice(): void {
+    const confirm = findButton('Supprimer', deleteModal()!);
+    expect(confirm, 'bouton de confirmation introuvable').toBeDefined();
+    confirm!.click();
+    confirm!.click();
+    harness.detectChanges();
+  }
+
+  async function startStatusChange(): Promise<void> {
+    await openWith();
+    expect(findButton(MAINTENANCE)).toBeDefined();
+  }
+
+  function changeStatus(): void {
+    clickButton(MAINTENANCE);
+  }
+
+  function changeStatusTwice(): void {
+    const button = findButton(MAINTENANCE);
+    expect(button, `bouton « ${MAINTENANCE} » introuvable`).toBeDefined();
+    button!.click();
+    button!.click();
+    harness.detectChanges();
+  }
+
+  describe('the actions while the vehicle is loading', () => {
+    // Les actions n'ont de sens que sur un véhicule chargé
+    it('offers no action until the vehicle is loaded', async () => {
+      await open();
+
+      const actionsWhileLoading = visibleActions();
+      answerVehicle(200);
+
+      expect(actionsWhileLoading).toEqual([]);
+    });
+  });
+
+  describe('the status buttons', () => {
+    it.each<[string, string, string, string]>([
+      ['AVAILABLE', MAINTENANCE, 'MAINTENANCE', MAKE_AVAILABLE],
+      ['MAINTENANCE', MAKE_AVAILABLE, 'AVAILABLE', MAINTENANCE],
+    ])(
+      'sends the new status from %s with the "%s" button and swaps the buttons',
+      async (from: string, label: string, to: string, otherLabel: string) => {
+        await openWith({ status: from });
+
+        clickButton(label);
+        const request = httpMock.expectOne(isStatus);
+        const sent = { method: request.request.method, body: request.request.body };
+        request.flush({ ...vehicle, status: to }, OK);
+        closeReloads({ ...vehicle, status: to });
+        harness.detectChanges();
+
+        expect(sent).toEqual({ method: 'PATCH', body: { status: to } });
+        expect(sortedActions()).toEqual([otherLabel, 'Modifier', 'Supprimer'].sort());
+        expect(toasts()).toEqual([]);
+      },
+    );
+
+    // Un véhicule réservé ne change pas de statut à la main
+    it('offers no status button on a RESERVED vehicle and never sends RESERVED', async () => {
+      await openWith({ status: 'RESERVED' });
+
+      const statusRequests = httpMock.match(isStatus);
+
+      expect(sortedActions()).toEqual(['Modifier', 'Supprimer']);
+      expect(host.textContent).toContain('Réservé');
+      expect(statusRequests).toHaveLength(0);
+    });
+
+    it('reloads the vehicle after the action toast on a 422 and shows its new status', async () => {
+      await startStatusChange();
+      changeStatus();
+
+      await answerAction(isStatus, 'Detail from the API', 422);
+      const toastsBeforeReload = toasts();
+      const reloads = closeReloads({ ...vehicle, status: 'RESERVED' });
+      harness.detectChanges();
+
+      expect(toastsBeforeReload).toEqual([STATUS_CONFLICT_TEXT]);
+      expect(reloads).toBe(1);
+      expect(toasts()).toEqual([STATUS_CONFLICT_TEXT]);
+      expect(host.textContent).not.toContain('Detail from the API');
+      expect(sortedActions()).toEqual(['Modifier', 'Supprimer']);
+      expect(router.url).toBe('/vehicles/42');
+    });
+  });
+
+  describe('the update modal', () => {
+    it('opens with the vehicle values and sends nothing', async () => {
+      await openWith();
+
+      clickButton('Modifier');
+      const requests = httpMock.match(isUpdate);
+
+      expect(updateModalOpen()).toBe(true);
+      expect(control('brand')!.value).toBe('Renault');
+      expect(control('plateNumber')!.value).toBe('AA-001-BB');
+      expect(requests).toHaveLength(0);
+    });
+
+    it('patches the form body, closes the modal and shows the returned values', async () => {
+      await startUpdate();
+      fill('year', '2023');
+
+      submitUpdate();
+      const request = httpMock.expectOne(isUpdate);
+      const sent = { method: request.request.method, body: request.request.body };
+      request.flush({ ...vehicle, brand: 'Peugeot', model: '208', year: 2023 }, OK);
+      closeReloads({ ...vehicle, brand: 'Peugeot', model: '208', year: 2023 });
+      harness.detectChanges();
+
+      expect(sent.method).toBe('PATCH');
+      expect(sent.body).toEqual({
+        brand: 'Peugeot',
+        model: '208',
+        plateNumber: 'AA-001-BB',
+        year: 2023,
+        mileageKM: 1000,
+        condition: 'GOOD',
+        commissionedAt: '2022-01-01',
+      });
+      expect(updateModalOpen()).toBe(false);
+      expect(host.textContent).toContain('Peugeot 208');
+      expect(host.textContent).toContain('2023');
+      expect(host.textContent).not.toContain('Renault Clio');
+      expect(toasts()).toEqual([]);
+    });
+
+    it('disables the submit button once the form is sent', async () => {
+      await startUpdate();
+
+      submitUpdate();
+      const disabledAfterSend = modalSubmitButton().disabled;
+      httpMock.match(isUpdate).forEach((r: TestRequest) => r.flush(vehicle, OK));
+
+      expect(disabledAfterSend).toBe(true);
+    });
+
+    // Un message du serveur est affiché sous le champ concerné
+    it.each<[string, string]>([
+      ['brand', 'La marque est invalide.'],
+      ['model', 'Le modèle est invalide.'],
+      ['plateNumber', "L'immatriculation est invalide."],
+      ['year', "L'année est invalide."],
+      ['mileageKM', 'Le kilométrage est invalide.'],
+      ['commissionedAt', 'La date de mise en service est invalide.'],
+    ])(
+      'shows the server message under the %s field on a 400 with field errors',
+      async (field: string, message: string) => {
+        await startUpdate();
+        submitUpdate();
+
+        await answerAction(isUpdate, { errors: { [field]: [message] } }, 400);
+        const reloads = closeReloads();
+
+        expect(errorsOf(field)).toEqual([message]);
+        expect(control(field)!.getAttribute('aria-invalid')).toBe('true');
+        expect(host.querySelector('[data-testid="modal-alert"]')).toBeNull();
+        expect(updateModalOpen()).toBe(true);
+        expect(toasts()).toEqual([]);
+        expect(modalSubmitButton().disabled).toBe(false);
+        expect(reloads).toBe(0);
+      },
+    );
+
+    it('shows each server message under its own field and leaves the other fields clean', async () => {
+      await startUpdate();
+      submitUpdate();
+
+      await answerAction(
+        isUpdate,
+        { errors: { brand: ['La marque est invalide.'], year: ["L'année est invalide."] } },
+        400,
+      );
+      closeReloads();
+
+      expect(errorsOf('brand')).toEqual(['La marque est invalide.']);
+      expect(errorsOf('year')).toEqual(["L'année est invalide."]);
+      expect(errorsOf('model')).toEqual([]);
+      expect(control('model')!.getAttribute('aria-invalid')).not.toBe('true');
+    });
+
+    // Corps illisible ou texte brut : alerte en haut de la modale, texte propre à l'action
+    it.each<[string, object | string | null]>([
+      ['empty body', null],
+      ['unexpected object', { unexpected: true }],
+      ['plain text', 'Cannot deserialize value of type Vehicle'],
+    ])(
+      'shows the action alert at the top of the modal on a 400 with an unreadable body (%s)',
+      async (_label: string, body: object | string | null) => {
+        await startUpdate();
+        submitUpdate();
+
+        await answerAction(isUpdate, body, 400);
+        const reloads = closeReloads();
+
+        const alert = host.querySelector('[data-testid="modal-alert"]');
+        expect(alert?.textContent?.trim()).toBe(UPDATE_ALERT_TEXT);
+        if (typeof body === 'string') {
+          expect(host.textContent).not.toContain(body);
+        }
+        expect(host.querySelectorAll('[id$="-error"]')).toHaveLength(0);
+        expect(updateModalOpen()).toBe(true);
+        expect(toasts()).toEqual([]);
+        expect(modalSubmitButton().disabled).toBe(false);
+        expect(reloads).toBe(0);
+      },
+    );
+
+    // 0 et 5xx : seul le toast de l'intercepteur, la modale reste ouverte pour réessayer
+    it.each<[number, string]>([
+      [500, 'Erreur serveur interne'],
+      [0, 'Serveur injoignable'],
+    ])(
+      'keeps the modal open and shows only the interceptor toast on a %i',
+      async (status: number, message: string) => {
+        await startUpdate();
+        submitUpdate();
+
+        await answerAction(isUpdate, 'SQL boom', status);
+        const reloads = closeReloads();
+
+        expect(toasts()).toEqual([message]);
+        expect(updateModalOpen()).toBe(true);
+        expect(host.querySelector('[data-testid="modal-alert"]')).toBeNull();
+        expect(host.querySelectorAll('[id$="-error"]')).toHaveLength(0);
+        expect(host.textContent).not.toContain('SQL boom');
+        expect(modalSubmitButton().disabled).toBe(false);
+        expect(reloads).toBe(0);
+      },
+    );
+  });
+
+  describe('deleting the vehicle', () => {
+    it('goes back to the list without any toast on a 204', async () => {
+      await startDelete();
+      confirmDelete();
+
+      await answerAction(isDelete, null, 204);
+      const reloads = closeReloads();
+
+      expect(router.url).toBe('/vehicles');
+      expect(toasts()).toEqual([]);
+      expect(reloads).toBe(0);
+    });
+
+    // 403 et 409 : la page reste affichée, un seul toast d'action
+    it.each<[number, string]>([
+      [403, DELETE_FORBIDDEN_TEXT],
+      [409, DELETE_CONFLICT_TEXT],
+    ])(
+      'shows one action toast and keeps the page on a %i',
+      async (status: number, text: string) => {
+        await startDelete();
+        confirmDelete();
+
+        await answerAction(isDelete, 'Detail from the API', status);
+        const reloads = closeReloads();
+
+        expect(toasts()).toEqual([text]);
+        expect(router.url).toBe('/vehicles/42');
+        expect(host.textContent).toContain('Renault Clio');
+        expect(host.textContent).not.toContain('Detail from the API');
+        expect(reloads).toBe(0);
+      },
+    );
+  });
+
+  interface ActionScenario {
+    label: string;
+    isCall: (r: HttpRequest<unknown>) => boolean;
+    // Ouvre la page et prépare une action valide, sans l'envoyer
+    prepare: () => Promise<void>;
+    send: () => void;
+    // Deux envois de suite, avant toute réponse du serveur
+    sendTwice: () => void;
+    successStatus: number;
+    success: object | null;
+    texts: Record<number, string>;
+    modalOpen: () => boolean;
+  }
+
+  const scenarios: ActionScenario[] = [
+    {
+      label: 'update',
+      isCall: isUpdate,
+      prepare: startUpdate,
+      send: submitUpdate,
+      sendTwice: submitUpdateTwice,
+      successStatus: 200,
+      success: { ...vehicle, brand: 'Peugeot' },
+      texts: { 403: ACTION_DENIED_TEXT, 404: ACTION_DENIED_TEXT },
+      modalOpen: updateModalOpen,
+    },
+    {
+      label: 'status change',
+      isCall: isStatus,
+      prepare: startStatusChange,
+      send: changeStatus,
+      sendTwice: changeStatusTwice,
+      successStatus: 200,
+      success: { ...vehicle, status: 'MAINTENANCE' },
+      texts: { 403: ACTION_DENIED_TEXT, 404: ACTION_DENIED_TEXT, 422: STATUS_CONFLICT_TEXT },
+      modalOpen: () => false,
+    },
+    {
+      label: 'delete',
+      isCall: isDelete,
+      prepare: startDelete,
+      send: confirmDelete,
+      sendTwice: confirmDeleteTwice,
+      successStatus: 204,
+      success: null,
+      texts: {
+        403: DELETE_FORBIDDEN_TEXT,
+        404: DELETE_NOT_FOUND_TEXT,
+        409: DELETE_CONFLICT_TEXT,
+      },
+      modalOpen: () => deleteModal() !== null,
+    },
+  ];
+
+  describe.each(scenarios)('the $label action when it fails', (s: ActionScenario) => {
+    it('shows one action toast, keeps the page and closes the modal on a 403', async () => {
+      await s.prepare();
+      s.send();
+
+      await answerAction(s.isCall, 'Detail from the API', 403);
+      const reloads = closeReloads();
+
+      expect(toasts()).toEqual([s.texts[403]]);
+      expect(router.url).toBe('/vehicles/42');
+      expect(host.textContent).toContain('Renault Clio');
+      expect(host.textContent).not.toContain('Detail from the API');
+      expect(s.modalOpen()).toBe(false);
+      expect(reloads).toBe(0);
+    });
+
+    // Le véhicule n'existe plus : toast puis retour à la liste
+    it('shows one action toast then goes back to the list on a 404', async () => {
+      await s.prepare();
+      s.send();
+
+      await answerAction(s.isCall, 'Detail from the API', 404);
+      const reloads = closeReloads();
+
+      expect(toasts()).toEqual([s.texts[404]]);
+      expect(router.url).toBe('/vehicles');
+      expect(reloads).toBe(0);
+    });
+
+    // 0 et 5xx : seul le toast de l'intercepteur, la page reste en place
+    it.each<[number, string]>([
+      [500, 'Erreur serveur interne'],
+      [0, 'Serveur injoignable'],
+    ])(
+      'shows only the interceptor toast and keeps the page on a %i',
+      async (status: number, message: string) => {
+        await s.prepare();
+        s.send();
+
+        await answerAction(s.isCall, 'SQL boom', status);
+        const reloads = closeReloads();
+
+        expect(toasts()).toEqual([message]);
+        expect(router.url).toBe('/vehicles/42');
+        expect(host.textContent).toContain('Renault Clio');
+        expect(host.textContent).not.toContain('SQL boom');
+        expect(reloads).toBe(0);
+      },
+    );
+
+    it('sends the request only once when the action is triggered twice', async () => {
+      await s.prepare();
+
+      s.sendTwice();
+
+      // Les requêtes sont refermées avant les assertions pour ne rien laisser d'ouvert
+      const requests = httpMock.match(s.isCall);
+      requests.forEach((request: TestRequest) =>
+        request.flush(s.success, { status: s.successStatus, statusText: 'Status' }),
+      );
+      closeReloads();
+      expect(requests).toHaveLength(1);
+    });
+
+    it.each([200, 403, 404, 500, 0])(
+      'writes nothing to the console when the action ends with %i',
+      async (status: number) => {
+        await s.prepare();
+        s.send();
+
+        const answered = status === 200 ? s.successStatus : status;
+        await answerAction(s.isCall, answered === s.successStatus ? s.success : null, answered);
+        closeReloads();
+
+        expect(consoleError).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('console', () => {

@@ -64,8 +64,8 @@ export class UsersService {
     return this.http.patch<UserResponse>(`${this.API_URL}/${id}`, request);
   }
 
-  deleteUserById(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/${id}`);
+  deleteUserById(id: string, context?: HttpContext): Observable<void> {
+    return this.http.delete<void>(`${this.API_URL}/${id}`, { context });
   }
 
   getDrivers(context?: HttpContext): Observable<Page<UserResponse>> {

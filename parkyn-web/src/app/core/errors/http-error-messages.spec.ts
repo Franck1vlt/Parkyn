@@ -500,3 +500,89 @@ describe('httpErrorContext for the reservation actions', () => {
     expect(httpErrorContext('cancel-reservation').get(HANDLED_STATUSES)).toEqual([403, 404, 409]);
   });
 });
+
+const UPDATE_VEHICLE_400_TEXT = "Les informations du véhicule n'ont pas pu être validées.";
+const STATUS_422_TEXT =
+  "Ce changement de statut n'est pas possible dans l'état actuel du véhicule.";
+
+describe('describeHttpError for update-vehicle', () => {
+  it('describes a validation failure on a 400 with its own text, never the API body', () => {
+    const message = describeHttpError(httpError(400, 'Cannot deserialize'), 'update-vehicle');
+
+    expect(message).toBe(UPDATE_VEHICLE_400_TEXT);
+    expect(message).not.toBe(GENERIC_400_TEXT);
+    expect(message).not.toContain('Cannot deserialize');
+  });
+
+  // Le 403 ne révèle pas sa cause : même texte que le 404
+  it('describes a 403 with the single not-found-or-denied text', () => {
+    expect(describeHttpError(httpError(403), 'update-vehicle')).toBe(WRITE_DENIED_TEXT);
+  });
+
+  it('describes a 404 with the single not-found-or-denied text, never the API body', () => {
+    const message = describeHttpError(httpError(404, 'Vehicle not found'), 'update-vehicle');
+
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Vehicle not found');
+  });
+
+  it.each([0, 401, 409, 418, 422, 429, 500])(
+    'returns exactly the generic message and never the API body for update-vehicle with status %i',
+    (status: number) => {
+      const message = describeHttpError(httpError(status, 'SQL boom'), 'update-vehicle');
+
+      expect(message).toBe('Une erreur est survenue');
+      expect(message).not.toContain('SQL boom');
+    },
+  );
+});
+
+describe('describeHttpError for update-vehicle-status', () => {
+  // Le 403 ne révèle pas sa cause : même texte que le 404
+  it('describes a 403 with the single not-found-or-denied text', () => {
+    expect(describeHttpError(httpError(403), 'update-vehicle-status')).toBe(WRITE_DENIED_TEXT);
+  });
+
+  it('describes a 404 with the single not-found-or-denied text, never the API body', () => {
+    const message = describeHttpError(httpError(404, 'Vehicle not found'), 'update-vehicle-status');
+
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Vehicle not found');
+  });
+
+  it('describes an impossible status change on a 422, never the API body', () => {
+    const message = describeHttpError(
+      httpError(422, 'Vehicle is reserved'),
+      'update-vehicle-status',
+    );
+
+    expect(message).toBe(STATUS_422_TEXT);
+    expect(message).not.toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Vehicle is reserved');
+  });
+
+  // Pas de texte propre au 400 : le statut est choisi par des boutons, pas saisi
+  it.each([0, 400, 401, 409, 418, 429, 500])(
+    'returns exactly the generic message and never the API body for update-vehicle-status with status %i',
+    (status: number) => {
+      const message = describeHttpError(httpError(status, 'SQL boom'), 'update-vehicle-status');
+
+      expect(message).toBe('Une erreur est survenue');
+      expect(message).not.toContain('SQL boom');
+    },
+  );
+});
+
+describe('httpErrorContext for the vehicle write actions', () => {
+  // 400, 403 et 404 ont un texte propre ; 0 et 5xx restent à l'intercepteur
+  it('declares exactly 400, 403 and 404 as handled for update-vehicle', () => {
+    expect(httpErrorContext('update-vehicle').get(HANDLED_STATUSES)).toEqual([400, 403, 404]);
+  });
+
+  // 403, 404 et 422 ont un texte propre ; 0 et 5xx restent à l'intercepteur
+  it('declares exactly 403, 404 and 422 as handled for update-vehicle-status', () => {
+    expect(httpErrorContext('update-vehicle-status').get(HANDLED_STATUSES)).toEqual([
+      403, 404, 422,
+    ]);
+  });
+});
