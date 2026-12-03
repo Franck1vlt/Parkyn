@@ -118,8 +118,13 @@
             >
               Marquer toutes comme lues
             </button>
+            @if (notificationsLoadFailed()) {
+              <p data-testid="notifications-error" class="px-4 py-2 text-sm text-red-400">
+                Impossible de charger les notifications.
+              </p>
+            }
             <span
-              *ngIf="notifications().length === 0"
+              *ngIf="notifications().length === 0 && !notificationsLoadFailed()"
               class="block px-4 py-2 text-sm text-gray-500"
             >
               Aucune notification

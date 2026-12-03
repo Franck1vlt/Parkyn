@@ -1,4 +1,4 @@
-import { Component, computed, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, OnInit, signal } from '@angular/core';
 import { AuthService } from '../../services/auth.service';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
@@ -16,15 +16,19 @@ export class HeaderComponent implements OnInit {
   isMenuOpen = false;
   notifications = signal<NotificationResponse[]>([]);
   isNotificationsOpen = signal(false);
+  notificationsLoadFailed = signal(false);
 
   constructor(
     private auth: AuthService,
     private notificationService: NotificationService,
+    private destroyRef: DestroyRef,
   ) {}
 
   ngOnInit(): void {
     this.loadNotifications();
-    setInterval(() => this.loadNotifications(), 120000);
+    const refreshTimer = setInterval(() => this.loadNotifications(), 120000);
+    // Arrête le rechargement périodique quand le header est détruit
+    this.destroyRef.onDestroy(() => clearInterval(refreshTimer));
   }
 
   get currentUser() {
@@ -52,7 +56,14 @@ export class HeaderComponent implements OnInit {
   unreadCount = computed(() => this.notifications().filter((n) => !n.isRead).length);
 
   loadNotifications() {
-    this.notificationService.getUserNotifications().subscribe((n) => this.notifications.set(n));
+    this.notificationService.getUserNotifications().subscribe({
+      next: (n) => {
+        this.notifications.set(n);
+        this.notificationsLoadFailed.set(false);
+      },
+      // Le toast d'erreur est géré par l'intercepteur : on garde seulement l'état d'échec
+      error: () => this.notificationsLoadFailed.set(true),
+    });
   }
 
   toggleNotifications() {
@@ -72,17 +83,25 @@ export class HeaderComponent implements OnInit {
   }
 
   markAllAsRead() {
-    this.notificationService.markAllAsRead().subscribe(() => {
-      this.notifications.update(n => n.map(notif => ({ ...notif, isRead: true })));
+    this.notificationService.markAllAsRead().subscribe({
+      next: () => {
+        this.notifications.update((n) => n.map((notif) => ({ ...notif, isRead: true })));
+      },
+      // Échec : l'état local ne change pas, l'intercepteur affiche le toast
+      error: () => {},
     });
   }
 
   markAsRead(notification: NotificationResponse) {
     if (notification.isRead) return;
-    this.notificationService.markAsRead(notification.id).subscribe(() => {
-      this.notifications.update((n) =>
-        n.map((notif) => (notif.id === notification.id ? { ...notif, isRead: true } : notif)),
-      );
+    this.notificationService.markAsRead(notification.id).subscribe({
+      next: () => {
+        this.notifications.update((n) =>
+          n.map((notif) => (notif.id === notification.id ? { ...notif, isRead: true } : notif)),
+        );
+      },
+      // Échec : l'état local ne change pas, l'intercepteur affiche le toast
+      error: () => {},
     });
   }
 }
