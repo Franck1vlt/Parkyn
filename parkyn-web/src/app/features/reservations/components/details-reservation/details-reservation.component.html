@@ -30,15 +30,35 @@
         </button>
 
         @if (reservation(); as r) {
-          @if (!r.returnedAt) {
-            <button
-              type="button"
-              (click)="showReturnModal.set(true)"
-              class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:ring-orange-300 font-medium rounded-xl text-sm px-4 py-2.5 focus:outline-none"
-            >
-              Clôturer la réservation
-            </button>
-          }
+          <div class="flex items-center gap-3">
+            @if (canCancel(r)) {
+              <button
+                type="button"
+                (click)="openModal('cancel')"
+                class="text-gray-700 bg-white border hover:bg-gray-50 font-medium rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+              >
+                Annuler la réservation
+              </button>
+            }
+            @if (canHandOver(r)) {
+              <button
+                type="button"
+                (click)="openModal('handover')"
+                class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:ring-orange-300 font-medium rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+              >
+                Remettre les clés
+              </button>
+            }
+            @if (canClose(r)) {
+              <button
+                type="button"
+                (click)="openModal('return')"
+                class="text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:ring-orange-300 font-medium rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+              >
+                Clôturer la réservation
+              </button>
+            }
+          </div>
         }
       </div>
 
@@ -85,8 +105,8 @@
                 <p class="text-xs font-semibold text-gray-400 uppercase tracking-widest">
                   Km départ
                 </p>
-                <p class="mt-2 text-2xl font-bold text-gray-800">
-                  {{ r.mileageStart | number: '1.0-0' }} km
+                <p class="mt-2 text-2xl font-bold text-gray-800" data-testid="mileage-start">
+                  {{ r.mileageStart === null ? '—' : (r.mileageStart | number: '1.0-0') + ' km' }}
                 </p>
               </div>
             </div>
@@ -180,66 +200,178 @@
     </div>
   }
 
-  <!-- Modal clôture réservation -->
-  @if (showReturnModal()) {
+  <!-- Modale de remise des clés -->
+  @if (modal() === 'handover') {
     <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
-        <h3 class="text-lg font-semibold text-gray-800 mb-2">Clôturer la réservation</h3>
-        <p class="text-gray-500 text-sm mb-6">Renseignez les informations de retour du véhicule.</p>
-        <form [formGroup]="returnForm" (ngSubmit)="onReturnSubmit()">
-          <div class="grid grid-cols-2 gap-4 mb-6">
-            <div>
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">État du véhicule</label>
-              <app-condition-select (conditionChange)="onConditionChange($event)" />
-            </div>
-            <div>
-              <label class="block mb-1.5 text-sm font-medium text-gray-700"
-                >Kilométrage retour</label
-              >
-              <input
-                type="number"
-                formControlName="mileageEnd"
-                class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-            </div>
-            <div class="col-span-2 flex items-center gap-2">
-              <input type="checkbox" formControlName="damageReported" id="damage" class="w-4 h-4" />
-              <label for="damage" class="text-sm font-medium text-gray-700">Dommage signalé</label>
-            </div>
-            <div class="col-span-2">
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">Détails dommages</label>
-              <input
-                type="text"
-                formControlName="damageDetails"
-                class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-            </div>
-            <div class="col-span-2">
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">Remarques après</label>
-              <textarea
-                formControlName="notesAfter"
-                rows="3"
-                class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
-              ></textarea>
-            </div>
+      <div data-testid="handover-modal" class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
+        <h3 class="text-lg font-semibold text-gray-800 mb-2">Remettre les clés</h3>
+        <p class="text-gray-500 text-sm mb-6">Renseignez le kilométrage du véhicule au départ.</p>
+        @if (alertMessages().length) {
+          <div
+            role="alert"
+            data-testid="modal-alert"
+            class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
+            @for (message of alertMessages(); track $index) {
+              <p>{{ message }}</p>
+            }
+          </div>
+        }
+        <form [formGroup]="handoverForm" (ngSubmit)="onHandoverSubmit()">
+          <div class="mb-6">
+            @let mileageStartErrors = fieldErrors('mileageStart');
+            <label class="block mb-1.5 text-sm font-medium text-gray-700"
+              >Kilométrage au départ</label
+            >
+            <input
+              type="number"
+              formControlName="mileageStart"
+              min="0"
+              [attr.aria-invalid]="mileageStartErrors.length > 0"
+              [attr.aria-describedby]="mileageStartErrors.length ? 'mileageStart-error' : null"
+              class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+            />
+            <app-inline-error [id]="'mileageStart-error'" [messages]="mileageStartErrors" />
           </div>
 
           <div class="flex justify-end gap-3">
             <button
               type="button"
-              (click)="showReturnModal.set(false)"
+              (click)="closeModal()"
               class="px-4 py-2 rounded-xl text-sm font-medium text-gray-700 border hover:bg-gray-50"
             >
               Annuler
             </button>
             <button
               type="submit"
-              class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-orange-600 hover:bg-orange-700"
+              [disabled]="handoverForm.invalid || isSubmitting()"
+              class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Confirmer la remise
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Modal clôture réservation -->
+  @if (modal() === 'return') {
+    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div data-testid="return-modal" class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
+        <h3 class="text-lg font-semibold text-gray-800 mb-2">Clôturer la réservation</h3>
+        <p class="text-gray-500 text-sm mb-6">Renseignez les informations de retour du véhicule.</p>
+        @if (alertMessages().length) {
+          <div
+            role="alert"
+            data-testid="modal-alert"
+            class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
+            @for (message of alertMessages(); track $index) {
+              <p>{{ message }}</p>
+            }
+          </div>
+        }
+        <form [formGroup]="returnForm" (ngSubmit)="onReturnSubmit()">
+          <div class="grid grid-cols-2 gap-4 mb-6">
+            <div>
+              <label class="block mb-1.5 text-sm font-medium text-gray-700">État du véhicule</label>
+              <app-condition-select (conditionChange)="onConditionChange($event)" />
+              <app-inline-error
+                [id]="'conditionAfter-error'"
+                [messages]="fieldErrors('conditionAfter')"
+              />
+            </div>
+            <div>
+              @let mileageEndErrors = fieldErrors('mileageEnd');
+              <label class="block mb-1.5 text-sm font-medium text-gray-700"
+                >Kilométrage retour</label
+              >
+              <input
+                type="number"
+                formControlName="mileageEnd"
+                [attr.aria-invalid]="mileageEndErrors.length > 0"
+                [attr.aria-describedby]="mileageEndErrors.length ? 'mileageEnd-error' : null"
+                class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+              <app-inline-error [id]="'mileageEnd-error'" [messages]="mileageEndErrors" />
+            </div>
+            <div class="col-span-2 flex items-center gap-2">
+              <input type="checkbox" formControlName="damageReported" id="damage" class="w-4 h-4" />
+              <label for="damage" class="text-sm font-medium text-gray-700">Dommage signalé</label>
+            </div>
+            <div class="col-span-2">
+              @let damageDetailsErrors = fieldErrors('damageDetails');
+              <label class="block mb-1.5 text-sm font-medium text-gray-700">Détails dommages</label>
+              <input
+                type="text"
+                formControlName="damageDetails"
+                [attr.aria-invalid]="damageDetailsErrors.length > 0"
+                [attr.aria-describedby]="damageDetailsErrors.length ? 'damageDetails-error' : null"
+                class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+              <app-inline-error [id]="'damageDetails-error'" [messages]="damageDetailsErrors" />
+            </div>
+            <div class="col-span-2">
+              @let notesAfterErrors = fieldErrors('notesAfter');
+              <label class="block mb-1.5 text-sm font-medium text-gray-700">Remarques après</label>
+              <textarea
+                formControlName="notesAfter"
+                rows="3"
+                [attr.aria-invalid]="notesAfterErrors.length > 0"
+                [attr.aria-describedby]="notesAfterErrors.length ? 'notesAfter-error' : null"
+                class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
+              ></textarea>
+              <app-inline-error [id]="'notesAfter-error'" [messages]="notesAfterErrors" />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-3">
+            <button
+              type="button"
+              (click)="closeModal()"
+              class="px-4 py-2 rounded-xl text-sm font-medium text-gray-700 border hover:bg-gray-50"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              [disabled]="returnForm.invalid || isSubmitting()"
+              class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Confirmer le retour
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  }
+
+  <!-- Modal confirmation d'annulation -->
+  @if (modal() === 'cancel') {
+    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div data-testid="cancel-modal" class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
+        <h3 class="text-lg font-semibold text-gray-800 mb-2">Annuler la réservation</h3>
+        <p class="text-gray-500 text-sm mb-6">
+          Voulez-vous vraiment annuler cette réservation ? Cette action est définitive.
+        </p>
+        <div class="flex justify-end gap-3">
+          <button
+            type="button"
+            (click)="closeModal()"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-gray-700 border hover:bg-gray-50"
+          >
+            Retour
+          </button>
+          <button
+            type="button"
+            [disabled]="isSubmitting()"
+            (click)="onCancelConfirm()"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Confirmer l'annulation
+          </button>
+        </div>
       </div>
     </div>
   }

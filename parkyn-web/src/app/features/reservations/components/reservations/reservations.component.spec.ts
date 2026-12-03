@@ -99,6 +99,9 @@ describe('ReservationsComponent error display', () => {
       damageReported: null,
       damageDetails: null,
       notesAfter: null,
+      status: 'UPCOMING',
+      cancelledAt: null,
+      handedOverAt: null,
     };
   }
 
