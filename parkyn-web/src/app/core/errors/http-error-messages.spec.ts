@@ -292,4 +292,41 @@ describe('httpErrorContext', () => {
       expect(handled).not.toContain(status);
     }
   });
+
+  // Seuls 403 et 404 sont gérés par la page de détail, les autres statuts restent à l'intercepteur
+  it.each<HttpAction>(['load-vehicle', 'load-user', 'load-reservation'])(
+    'declares exactly 403 and 404 as handled for %s',
+    (action: HttpAction) => {
+      expect(httpErrorContext(action).get(HANDLED_STATUSES)).toEqual([403, 404]);
+    },
+  );
+});
+
+const DETAIL_ACTIONS: HttpAction[] = ['load-vehicle', 'load-user', 'load-reservation'];
+const NOT_FOUND_OR_FORBIDDEN_TEXT = 'Introuvable ou accès refusé.';
+
+describe('describeHttpError for the detail page loads', () => {
+  // Même texte pour 403 et 404 : on ne révèle pas si la ressource existe dans une autre entreprise
+  it.each(DETAIL_ACTIONS)(
+    'uses the same text for a 403 and a 404 when %s',
+    (action: HttpAction) => {
+      expect(describeHttpError(httpError(403), action)).toBe(NOT_FOUND_OR_FORBIDDEN_TEXT);
+      expect(describeHttpError(httpError(404), action)).toBe(NOT_FOUND_OR_FORBIDDEN_TEXT);
+    },
+  );
+
+  // Les autres statuts donnent le message générique, jamais le corps de l'API
+  it.each(
+    DETAIL_ACTIONS.flatMap((action: HttpAction): [HttpAction, number][] =>
+      [0, 401, 409, 418, 429, 500].map((status: number): [HttpAction, number] => [action, status]),
+    ),
+  )(
+    'returns exactly the generic message and never the API body for %s with status %i',
+    (action: HttpAction, status: number) => {
+      const message = describeHttpError(httpError(status, { message: 'SQL boom' }), action);
+
+      expect(message).toBe('Une erreur est survenue');
+      expect(message).not.toContain('SQL boom');
+    },
+  );
 });

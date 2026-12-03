@@ -9,11 +9,16 @@ export type HttpAction =
   | 'load-dashboard'
   | 'create-vehicle'
   | 'create-user'
-  | 'create-reservation';
+  | 'create-reservation'
+  | 'load-vehicle'
+  | 'load-user'
+  | 'load-reservation';
 
 const GENERIC_MESSAGE = 'Une erreur est survenue';
 const GENERIC_400_MESSAGE =
   "Les informations saisies n'ont pas pu être validées. Veuillez réessayer.";
+
+const NOT_FOUND_MESSAGE = 'Introuvable ou accès refusé.';
 
 // Source unique : action puis statut puis texte (alimente le message et le contexte HTTP)
 const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
@@ -44,6 +49,10 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
     404: "Ce véhicule ou ce conducteur n'existe plus.",
     409: "Ce véhicule n'est pas disponible sur cette période.",
   },
+  // Texte provisoire : ces statuts affichent la page « introuvable », jamais de toast
+  'load-vehicle': { 403: NOT_FOUND_MESSAGE, 404: NOT_FOUND_MESSAGE },
+  'load-user': { 403: NOT_FOUND_MESSAGE, 404: NOT_FOUND_MESSAGE },
+  'load-reservation': { 403: NOT_FOUND_MESSAGE, 404: NOT_FOUND_MESSAGE },
   'delete-vehicle': {
     403: "Vous n'avez pas le droit de supprimer ce véhicule.",
     404: "Ce véhicule n'existe plus.",

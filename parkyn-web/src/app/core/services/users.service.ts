@@ -56,8 +56,8 @@ export class UsersService {
     return this.http.post<UserResponse>(this.API_URL, request, { context });
   }
 
-  getUserById(id: string): Observable<UserResponse> {
-    return this.http.get<UserResponse>(`${this.API_URL}/${id}`);
+  getUserById(id: string, context?: HttpContext): Observable<UserResponse> {
+    return this.http.get<UserResponse>(`${this.API_URL}/${id}`, { context });
   }
 
   updateUserById(id: string, request: UserUpdateRequest): Observable<UserResponse> {

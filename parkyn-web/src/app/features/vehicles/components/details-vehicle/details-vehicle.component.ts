@@ -12,7 +12,9 @@ import {
   ReservationResponse,
   ReservationsService,
 } from '../../../../core/services/reservations.service';
-import { Page } from '../../../../core/models/page.model';
+import { HttpErrorResponse } from '@angular/common/http';
+import { NotFoundComponent } from '../../../../core/components/not-found/not-found.component';
+import { httpErrorContext, isHandledHttpError } from '../../../../core/errors/http-error-messages';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ConditionSelectComponent } from '../../../reservations/components/condition-select/condition-select.component';
 
@@ -21,6 +23,7 @@ import { ConditionSelectComponent } from '../../../reservations/components/condi
   standalone: true,
   imports: [
     HeaderComponent,
+    NotFoundComponent,
     RouterLink,
     DatePipe,
     DecimalPipe,
@@ -31,10 +34,8 @@ import { ConditionSelectComponent } from '../../../reservations/components/condi
   styleUrl: './details-vehicle.component.css',
 })
 export class DetailsVehicleComponent implements OnInit {
-  page = signal<Page<VehicleResponse> | undefined>(undefined);
-  currentPage = signal(0);
-  selectedStatus = signal<string | null>(null);
-  isLoading = signal(false);
+  // État du chargement du véhicule : la page n'est affichée que si 'ok'
+  loadState = signal<'ok' | 'notFound' | 'failed'>('ok');
   vehicle = signal<VehicleResponse | undefined>(undefined);
   reservations = signal<ReservationResponse[]>([]);
   showDeleteModal = signal(false);
@@ -60,12 +61,20 @@ export class DetailsVehicleComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.loadVehicles();
     const id = this.route.snapshot.paramMap.get('id')!;
-    this.vehicleService.getVehicleById(id).subscribe((v) => this.vehicle.set(v));
-    this.reservationsService
-      .getReservationsByVehicle(id)
-      .subscribe((page) => this.reservations.set(page.content));
+    this.vehicleService.getVehicleById(id, httpErrorContext('load-vehicle')).subscribe({
+      next: (v) => {
+        this.vehicle.set(v);
+        // Réservations demandées seulement si le véhicule existe : pas de second message sinon
+        this.reservationsService
+          .getReservationsByVehicle(id)
+          .subscribe((page) => this.reservations.set(page.content));
+      },
+      error: (err: HttpErrorResponse) => {
+        // 403 et 404 : page introuvable ; autres erreurs : le toast global suffit
+        this.loadState.set(isHandledHttpError(err, 'load-vehicle') ? 'notFound' : 'failed');
+      },
+    });
   }
 
   getStatusLabel(status: VehicleStatus): string {
@@ -110,22 +119,8 @@ export class DetailsVehicleComponent implements OnInit {
     return classes[condition] || '';
   }
 
-  loadVehicles() {
-    this.isLoading.set(true);
-    this.vehicleService
-      .getVehicles(this.currentPage(), 10, this.selectedStatus() || undefined)
-      .subscribe({
-        next: (page) => {
-          this.page.set(page);
-        },
-        error: (err) => console.error('Failed to load vehicles', err),
-        complete: () => this.isLoading.set(false),
-      });
-  }
-
   deleteVehicle(id: string) {
     this.vehicleService.deleteVehicleById(id).subscribe({
-      next: () => this.loadVehicles(),
       error: (err) => console.error('Erreur suppression', err),
     });
   }

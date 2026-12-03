@@ -76,8 +76,8 @@ export class ReservationsService {
     return this.http.post<ReservationResponse>(this.API_URL, request, { context });
   }
 
-  getReservationById(id: string): Observable<ReservationResponse> {
-    return this.http.get<ReservationResponse>(`${this.API_URL}/${id}`);
+  getReservationById(id: string, context?: HttpContext): Observable<ReservationResponse> {
+    return this.http.get<ReservationResponse>(`${this.API_URL}/${id}`, { context });
   }
 
   getReservationsByVehicle(

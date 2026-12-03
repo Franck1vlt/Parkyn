@@ -68,8 +68,8 @@ export class VehicleService {
     return this.http.post<VehicleResponse>(this.API_URL, request, { context });
   }
 
-  getVehicleById(id: string): Observable<VehicleResponse> {
-    return this.http.get<VehicleResponse>(`${this.API_URL}/${id}`);
+  getVehicleById(id: string, context?: HttpContext): Observable<VehicleResponse> {
+    return this.http.get<VehicleResponse>(`${this.API_URL}/${id}`, { context });
   }
 
   updateVehicleById(id: string, request: VehicleUpdateRequest): Observable<VehicleResponse> {
