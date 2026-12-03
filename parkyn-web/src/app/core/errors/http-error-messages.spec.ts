@@ -330,3 +330,173 @@ describe('describeHttpError for the detail page loads', () => {
     },
   );
 });
+
+const WRITE_DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
+
+describe('describeHttpError for handover-reservation', () => {
+  it('describes an invalid mileage on a 400', () => {
+    expect(describeHttpError(httpError(400), 'handover-reservation')).toBe(
+      "Le kilométrage de départ n'est pas valide.",
+    );
+  });
+
+  // Le 403 ne révèle pas sa cause : même texte que le 404
+  it('describes a 403 with the single not-found-or-denied text', () => {
+    expect(describeHttpError(httpError(403), 'handover-reservation')).toBe(WRITE_DENIED_TEXT);
+  });
+
+  it('describes a 404 with the single not-found-or-denied text, never the API body', () => {
+    const message = describeHttpError(httpError(404, 'Vehicle not found'), 'handover-reservation');
+
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Vehicle not found');
+  });
+
+  it('describes an impossible handover on a 409, never the API body', () => {
+    const message = describeHttpError(
+      httpError(409, 'Véhicule non disponible'),
+      'handover-reservation',
+    );
+
+    expect(message).toBe(
+      "La remise des clés n'est plus possible dans l'état actuel de la réservation ou du véhicule.",
+    );
+    expect(message).not.toContain('Véhicule non disponible');
+  });
+
+  it('words the 403 and 404 identically and the 409 differently', () => {
+    const [forbidden, notFound, conflict] = [403, 404, 409].map((status: number) =>
+      describeHttpError(httpError(status), 'handover-reservation'),
+    );
+
+    expect(forbidden).toBe(notFound);
+    expect(conflict).not.toBe(forbidden);
+  });
+
+  it.each([0, 401, 418, 429, 500])(
+    'returns exactly the generic message and never the API body for handover-reservation with status %i',
+    (status: number) => {
+      const message = describeHttpError(httpError(status, 'SQL boom'), 'handover-reservation');
+
+      expect(message).toBe('Une erreur est survenue');
+      expect(message).not.toContain('SQL boom');
+    },
+  );
+});
+
+describe('describeHttpError for return-reservation', () => {
+  it('describes a validation failure on a 400', () => {
+    expect(describeHttpError(httpError(400), 'return-reservation')).toBe(
+      "Les informations de retour n'ont pas pu être validées.",
+    );
+  });
+
+  // Le 403 ne révèle pas sa cause : même texte que le 404
+  it('describes a 403 with the single not-found-or-denied text', () => {
+    expect(describeHttpError(httpError(403), 'return-reservation')).toBe(WRITE_DENIED_TEXT);
+  });
+
+  it('describes a 404 with the single not-found-or-denied text, never the API body', () => {
+    const message = describeHttpError(
+      httpError(404, 'Reservation not found'),
+      'return-reservation',
+    );
+
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Reservation not found');
+  });
+
+  it('describes a reservation that cannot be closed on a 409, never the API body', () => {
+    const message = describeHttpError(
+      httpError(409, 'vehicle already returned'),
+      'return-reservation',
+    );
+
+    expect(message).toBe(
+      'Cette réservation ne peut plus être clôturée (annulée, déjà retournée ou clés non remises).',
+    );
+    expect(message).not.toContain('vehicle already returned');
+  });
+
+  it('words the 403 and 404 identically and the 409 differently', () => {
+    const [forbidden, notFound, conflict] = [403, 404, 409].map((status: number) =>
+      describeHttpError(httpError(status), 'return-reservation'),
+    );
+
+    expect(forbidden).toBe(notFound);
+    expect(conflict).not.toBe(forbidden);
+  });
+
+  it.each([0, 401, 418, 429, 500])(
+    'returns exactly the generic message and never the API body for return-reservation with status %i',
+    (status: number) => {
+      const message = describeHttpError(httpError(status, 'SQL boom'), 'return-reservation');
+
+      expect(message).toBe('Une erreur est survenue');
+      expect(message).not.toContain('SQL boom');
+    },
+  );
+});
+
+describe('describeHttpError for cancel-reservation', () => {
+  it('describes a 403 with the single not-found-or-denied text', () => {
+    expect(describeHttpError(httpError(403), 'cancel-reservation')).toBe(WRITE_DENIED_TEXT);
+  });
+
+  it('describes a 404 with the single not-found-or-denied text, never the API body', () => {
+    const message = describeHttpError(
+      httpError(404, 'Reservation not found'),
+      'cancel-reservation',
+    );
+
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Reservation not found');
+  });
+
+  it('describes a reservation that cannot be cancelled on a 409, never the API body', () => {
+    const message = describeHttpError(
+      httpError(409, 'Véhicule remis : la réservation ne peut plus être annulée'),
+      'cancel-reservation',
+    );
+
+    expect(message).toBe(
+      'Cette réservation ne peut plus être annulée (véhicule déjà remis ou réservation déjà clôturée).',
+    );
+    expect(message).not.toContain('Véhicule remis');
+  });
+
+  it('words the 403 and 404 identically and the 409 differently', () => {
+    const [forbidden, notFound, conflict] = [403, 404, 409].map((status: number) =>
+      describeHttpError(httpError(status), 'cancel-reservation'),
+    );
+
+    expect(forbidden).toBe(notFound);
+    expect(conflict).not.toBe(forbidden);
+  });
+
+  // Pas de texte propre au 400 : l'annulation n'a aucun corps à valider
+  it.each([0, 400, 401, 418, 429, 500])(
+    'returns exactly the generic message and never the API body for cancel-reservation with status %i',
+    (status: number) => {
+      const message = describeHttpError(httpError(status, 'SQL boom'), 'cancel-reservation');
+
+      expect(message).toBe('Une erreur est survenue');
+      expect(message).not.toContain('SQL boom');
+    },
+  );
+});
+
+describe('httpErrorContext for the reservation actions', () => {
+  // 400, 403, 404 et 409 ont un texte propre ; 0 et 5xx restent à l'intercepteur
+  it.each<HttpAction>(['handover-reservation', 'return-reservation'])(
+    'declares exactly 400, 403, 404 and 409 as handled for %s',
+    (action: HttpAction) => {
+      expect(httpErrorContext(action).get(HANDLED_STATUSES)).toEqual([400, 403, 404, 409]);
+    },
+  );
+
+  // Pas de 400 : l'annulation n'envoie aucun corps
+  it('declares exactly 403, 404 and 409 as handled for cancel-reservation', () => {
+    expect(httpErrorContext('cancel-reservation').get(HANDLED_STATUSES)).toEqual([403, 404, 409]);
+  });
+});

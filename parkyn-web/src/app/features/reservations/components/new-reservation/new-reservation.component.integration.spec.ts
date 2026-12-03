@@ -9,6 +9,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
 import { ErrorInterceptor } from '../../../../core/interceptors/error.interceptor';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { UserResponse } from '../../../../core/services/users.service';
 import { VehicleResponse } from '../../../../core/services/vehicles.service';
@@ -19,7 +20,7 @@ import { NewReservationComponent } from './new-reservation.component';
 interface FormOptions {
   startDate?: string;
   endDate?: string;
-  mileageStart?: string;
+  notesBefore?: string;
 }
 
 describe('NewReservationComponent with the real ErrorInterceptor', () => {
@@ -101,10 +102,7 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
       .componentInstance.onSelect(vehicle);
     fill('startDate', options.startDate ?? '2030-01-10');
     fill('endDate', options.endDate ?? '2030-01-12');
-    fill('mileageStart', options.mileageStart ?? '15000');
-    const condition = host().querySelector<HTMLSelectElement>('app-condition-select select')!;
-    condition.value = 'GOOD';
-    condition.dispatchEvent(new Event('change'));
+    if (options.notesBefore) fill('notesBefore', options.notesBefore);
     fixture.detectChanges();
   }
 
@@ -139,13 +137,12 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
     return host().querySelector<HTMLButtonElement>('button[type="submit"]')!;
   }
 
-  it('shows the server messages under mileage and dates and no toast on a 400', () => {
+  it('shows the server messages under the dates and no toast on a 400', () => {
     fillAndSubmit();
 
     answer(
       {
         errors: {
-          mileageStart: ['Le kilométrage doit être positif.'],
           startDate: ['La date de début est dans le passé.', 'La date de début est invalide.'],
           endDate: ['La date de fin est invalide.'],
         },
@@ -153,13 +150,11 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
       400,
     );
 
-    expect(errorsOf('mileageStart')).toEqual(['Le kilométrage doit être positif.']);
     expect(errorsOf('startDate')).toEqual([
       'La date de début est dans le passé.',
       'La date de début est invalide.',
     ]);
     expect(errorsOf('endDate')).toEqual(['La date de fin est invalide.']);
-    expect(control('mileageStart').getAttribute('aria-invalid')).toBe('true');
     expect(control('startDate').getAttribute('aria-invalid')).toBe('true');
     expect(control('endDate').getAttribute('aria-invalid')).toBe('true');
     expect(control('notesBefore').getAttribute('aria-invalid')).not.toBe('true');
@@ -180,7 +175,6 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
     expect(host().textContent).not.toContain('postérieure à la date de début');
     expect(errorsOf('startDate')).toEqual([]);
     expect(errorsOf('endDate')).toEqual([]);
-    expect(errorsOf('mileageStart')).toEqual([]);
     expect(show).not.toHaveBeenCalled();
     expect(submitButton().disabled).toBe(false);
   });
@@ -200,7 +194,6 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
       expect(show.mock.calls[0][0]).toBe(text);
       expect(formAlert()).toBeNull();
       expect(errorsOf('startDate')).toEqual([]);
-      expect(errorsOf('mileageStart')).toEqual([]);
       expect(host().textContent).not.toContain(apiBody);
       expect(submitButton().disabled).toBe(false);
     },
@@ -222,15 +215,15 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
 
   it('clears the error of a field as soon as that field is modified, and only that one', () => {
     fillAndSubmit();
-    answer({ errors: { mileageStart: ['kilométrage refusé'], startDate: ['début refusé'] } }, 400);
-    expect(errorsOf('mileageStart')).toEqual(['kilométrage refusé']);
+    answer({ errors: { endDate: ['fin refusée'], startDate: ['début refusé'] } }, 400);
+    expect(errorsOf('endDate')).toEqual(['fin refusée']);
 
-    fill('mileageStart', '20000');
+    fill('endDate', '2030-01-15');
     fixture.detectChanges();
 
-    expect(errorsOf('mileageStart')).toEqual([]);
-    expect(control('mileageStart').getAttribute('aria-invalid')).not.toBe('true');
-    expect(control('mileageStart').getAttribute('aria-describedby')).toBeNull();
+    expect(errorsOf('endDate')).toEqual([]);
+    expect(control('endDate').getAttribute('aria-invalid')).not.toBe('true');
+    expect(control('endDate').getAttribute('aria-describedby')).toBeNull();
     expect(errorsOf('startDate')).toEqual(['début refusé']);
   });
 
@@ -246,8 +239,6 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
       driverEmail: 'marie.martin@parkyn.app',
       startDate: '2030-01-10T00:00:00Z',
       endDate: '2030-01-12T00:00:00Z',
-      conditionBefore: 'GOOD',
-      mileageStart: 15000,
       notesBefore: '',
     });
     request.flush({ id: 'reservation-1' }, { status: 201, statusText: 'Created' });
@@ -259,13 +250,53 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
     expect(formAlert()).toBeNull();
   });
 
-  it('rejects a mileage of 0 in the form and sends nothing', () => {
-    fillAndSubmit({ mileageStart: '0' });
+  // Le serveur remplit l'état, le kilométrage de départ et l'agent : le client n'envoie que le reste
+  it('sends neither the condition, the departure mileage nor the agent', () => {
+    fillAndSubmit();
 
-    // match referme une éventuelle requête envoyée à tort, sans bloquer le nettoyage
-    expect(httpMock.match(isCreate)).toHaveLength(0);
-    expect(fixture.componentInstance.reservationForm.get('mileageStart')!.valid).toBe(false);
-    expect(submitButton().disabled).toBe(true);
+    const request = httpMock.expectOne(isCreate);
+    expect(Object.keys(request.request.body).sort()).toEqual([
+      'driverEmail',
+      'driverFirstName',
+      'driverId',
+      'driverLastName',
+      'endDate',
+      'notesBefore',
+      'startDate',
+      'vehicleId',
+    ]);
+    request.flush({ id: 'reservation-1' }, { status: 201, statusText: 'Created' });
+  });
+
+  it('accepts the form with only the vehicle, the driver and the dates, notes included', () => {
+    fillForm({ notesBefore: 'Clés à l’accueil' });
+
+    expect(fixture.componentInstance.reservationForm.valid).toBe(true);
+    expect(submitButton().disabled).toBe(false);
+
+    submit();
+
+    const request = httpMock.expectOne(isCreate);
+    expect(request.request.body.notesBefore).toBe('Clés à l’accueil');
+    request.flush({ id: 'reservation-1' }, { status: 201, statusText: 'Created' });
+  });
+
+  it('no longer shows the condition and departure mileage fields', () => {
+    expect(control('conditionBefore')).toBeNull();
+    expect(control('mileageStart')).toBeNull();
+    expect(host().querySelector('app-condition-select')).toBeNull();
+    expect(host().textContent).not.toContain('État du véhicule');
+    expect(host().textContent).not.toContain('Kilométrage au départ');
+  });
+
+  // Un administrateur voyait le sélecteur d'agent : il ne doit plus l'avoir
+  it('no longer shows the agent selector to an administrator', () => {
+    vi.spyOn(TestBed.inject(AuthService), 'hasRole').mockReturnValue(true);
+    fixture = TestBed.createComponent(NewReservationComponent);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-agent-select')).toBeNull();
+    expect(host().textContent).not.toContain('Rechercher un agent');
   });
 
   it('sends the current instant as start when the start date is today', () => {
@@ -289,7 +320,7 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
   });
 
   it.each<[string, number, object | string | null]>([
-    ['a 400 with field errors', 400, { errors: { mileageStart: ['kilométrage refusé'] } }],
+    ['a 400 with field errors', 400, { errors: { startDate: ['début refusé'] } }],
     ['a 400 with a plain text body', 400, 'La date de fin est invalide'],
     ['a 403', 403, 'Forbidden by API'],
     ['a 500', 500, 'SQL boom'],

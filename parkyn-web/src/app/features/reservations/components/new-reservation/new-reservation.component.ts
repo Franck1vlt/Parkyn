@@ -4,14 +4,11 @@ import { HeaderComponent } from '../../../../core/components/header/header.compo
 import { InlineErrorComponent } from '../../../../core/components/inline-error/inline-error.component';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConditionSelectComponent } from '../condition-select/condition-select.component';
 import { DriverSelectComponent } from '../driver-select/driver-select.component';
 import { UserResponse } from '../../../../core/services/users.service';
 import { VehicleSelectComponent } from '../../../vehicles/components/vehicle-select/vehicle-select.component';
 import { VehicleResponse } from '../../../../core/services/vehicles.service';
 import { ReservationsService } from '../../../../core/services/reservations.service';
-import { AgentSelectComponent } from '../agent-select/agent-select.component';
-import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   describeHttpError,
@@ -24,7 +21,7 @@ import {
 } from '../../../../core/errors/validation-errors';
 
 // Champs du formulaire qui ont leur zone d'erreur ; toute autre clé va dans l'alerte du haut
-const SERVER_FIELDS: readonly string[] = ['startDate', 'endDate', 'mileageStart', 'notesBefore'];
+const SERVER_FIELDS: readonly string[] = ['startDate', 'endDate', 'notesBefore'];
 
 // Date de début à envoyer : l'instant présent si c'est aujourd'hui (date locale), sinon minuit UTC
 function toStartInstant(startDate: string): string {
@@ -42,10 +39,8 @@ function toStartInstant(startDate: string): string {
     HeaderComponent,
     RouterLink,
     ReactiveFormsModule,
-    ConditionSelectComponent,
     DriverSelectComponent,
     VehicleSelectComponent,
-    AgentSelectComponent,
     InlineErrorComponent,
   ],
   templateUrl: './new-reservation.component.html',
@@ -54,7 +49,6 @@ function toStartInstant(startDate: string): string {
 export class NewReservationComponent {
   reservationForm: FormGroup;
   isSubmitting = false;
-  isAdmin: boolean;
   // Erreurs du serveur par champ ; un champ modifié perd les siennes
   serverErrors = signal<Record<string, string[]>>({});
   // Messages de l'alerte du haut : 400 illisible, clés inconnues, erreurs globales
@@ -64,33 +58,22 @@ export class NewReservationComponent {
     private fb: FormBuilder,
     private reservationsService: ReservationsService,
     private router: Router,
-    private authService: AuthService,
     private toastService: ToastService,
   ) {
-    this.isAdmin = this.authService.hasRole('ADMIN');
     this.reservationForm = this.fb.group({
       vehicleId: ['', Validators.required],
       driverId: ['', Validators.required],
       driverFirstName: ['', Validators.required],
       driverLastName: ['', Validators.required],
       driverEmail: ['', Validators.required],
-      agentId: [''],
       startDate: ['', Validators.required],
       endDate: ['', Validators.required],
-      conditionBefore: ['', Validators.required],
-      mileageStart: [null, [Validators.required, Validators.min(1)]],
       notesBefore: [''],
     });
 
     for (const field of SERVER_FIELDS) {
       this.reservationForm.get(field)!.valueChanges.subscribe(() => this.clearServerErrors(field));
     }
-  }
-
-  onAgentSelected(agent: UserResponse) {
-    this.reservationForm.patchValue({
-      agentId: agent.id,
-    });
   }
 
   onDriverSelected(driver: UserResponse) {
@@ -108,10 +91,6 @@ export class NewReservationComponent {
     });
   }
 
-  onConditionChange(condition: string) {
-    this.reservationForm.get('conditionBefore')?.setValue(condition);
-  }
-
   onSubmit() {
     if (this.reservationForm.invalid) return;
 
@@ -127,11 +106,8 @@ export class NewReservationComponent {
       driverFirstName: formValue.driverFirstName,
       driverLastName: formValue.driverLastName,
       driverEmail: formValue.driverEmail,
-      agentId: formValue.agentId || undefined,
       startDate: toStartInstant(formValue.startDate),
       endDate: `${formValue.endDate}T00:00:00Z`,
-      conditionBefore: formValue.conditionBefore,
-      mileageStart: Number(formValue.mileageStart),
       notesBefore: formValue.notesBefore ?? '',
     };
 

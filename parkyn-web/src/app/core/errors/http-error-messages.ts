@@ -12,13 +12,22 @@ export type HttpAction =
   | 'create-reservation'
   | 'load-vehicle'
   | 'load-user'
-  | 'load-reservation';
+  | 'load-reservation'
+  | 'handover-reservation'
+  | 'return-reservation'
+  | 'cancel-reservation'
+  | 'update-vehicle'
+  | 'update-vehicle-status'
+  | 'update-user'
+  | 'delete-user';
 
 const GENERIC_MESSAGE = 'Une erreur est survenue';
 const GENERIC_400_MESSAGE =
   "Les informations saisies n'ont pas pu être validées. Veuillez réessayer.";
 
 const NOT_FOUND_MESSAGE = 'Introuvable ou accès refusé.';
+// Même texte pour 403 et 404 : un refus ne révèle pas sa cause
+const WRITE_DENIED_MESSAGE = 'Action impossible : élément introuvable ou accès refusé.';
 
 // Source unique : action puis statut puis texte (alimente le message et le contexte HTTP)
 const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
@@ -53,6 +62,27 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
   'load-vehicle': { 403: NOT_FOUND_MESSAGE, 404: NOT_FOUND_MESSAGE },
   'load-user': { 403: NOT_FOUND_MESSAGE, 404: NOT_FOUND_MESSAGE },
   'load-reservation': { 403: NOT_FOUND_MESSAGE, 404: NOT_FOUND_MESSAGE },
+  'handover-reservation': {
+    400: "Le kilométrage de départ n'est pas valide.",
+    403: WRITE_DENIED_MESSAGE,
+    404: WRITE_DENIED_MESSAGE,
+    409: "La remise des clés n'est plus possible dans l'état actuel de la réservation ou du véhicule.",
+  },
+  'return-reservation': {
+    400: "Les informations de retour n'ont pas pu être validées.",
+    403: WRITE_DENIED_MESSAGE,
+    404: WRITE_DENIED_MESSAGE,
+    409: 'Cette réservation ne peut plus être clôturée (annulée, déjà retournée ou clés non remises).',
+  },
+  'cancel-reservation': {
+    403: WRITE_DENIED_MESSAGE,
+    404: WRITE_DENIED_MESSAGE,
+    409: 'Cette réservation ne peut plus être annulée (véhicule déjà remis ou réservation déjà clôturée).',
+  },
+  'update-vehicle': {},
+  'update-vehicle-status': {},
+  'update-user': {},
+  'delete-user': {},
   'delete-vehicle': {
     403: "Vous n'avez pas le droit de supprimer ce véhicule.",
     404: "Ce véhicule n'existe plus.",

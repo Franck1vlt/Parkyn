@@ -141,6 +141,9 @@ describe('DashboardComponent error display', () => {
           damageReported: null,
           damageDetails: null,
           notesAfter: null,
+          status: 'IN_PROGRESS',
+          cancelledAt: null,
+          handedOverAt: null,
         },
       ],
       vehiclesInMaintenance: [

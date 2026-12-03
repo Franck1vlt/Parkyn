@@ -10,11 +10,8 @@ export interface ReservationRequest {
   driverFirstName: string;
   driverLastName: string;
   driverEmail: string;
-  agentId?: string;
   startDate: string;
   endDate: string;
-  conditionBefore: string;
-  mileageStart: number;
   notesBefore: string;
 }
 
@@ -24,6 +21,18 @@ export interface ReturnVehicleRequest {
   damageReported: boolean;
   damageDetails: string;
   notesAfter: string;
+}
+
+export type ReservationStatus =
+  | 'UPCOMING'
+  | 'AWAITING_HANDOVER'
+  | 'ON_HOLD'
+  | 'IN_PROGRESS'
+  | 'RETURNED'
+  | 'CANCELLED';
+
+export interface HandoverRequest {
+  mileageStart: number;
 }
 
 export interface ReservationResponse {
@@ -39,13 +48,16 @@ export interface ReservationResponse {
   endDate: string;
   returnedAt: string | null;
   conditionBefore: string;
-  mileageStart: number;
+  mileageStart: number | null;
   notesBefore: string | null;
   conditionAfter: string | null;
   mileageEnd: number | null;
   damageReported: boolean | null;
   damageDetails: string | null;
   notesAfter: string | null;
+  status: ReservationStatus;
+  cancelledAt: string | null;
+  handedOverAt: string | null;
 }
 
 @Injectable({
@@ -89,7 +101,27 @@ export class ReservationsService {
     return this.http.get<Page<ReservationResponse>>(this.API_URL, { params });
   }
 
-  returnVehicle(id: string, request: ReturnVehicleRequest): Observable<ReservationResponse> {
-    return this.http.post<ReservationResponse>(`${this.API_URL}/${id}/return`, request);
+  returnVehicle(
+    id: string,
+    request: ReturnVehicleRequest,
+    context?: HttpContext,
+  ): Observable<ReservationResponse> {
+    return this.http.post<ReservationResponse>(`${this.API_URL}/${id}/return`, request, {
+      context,
+    });
+  }
+
+  handOver(
+    id: string,
+    request: HandoverRequest,
+    context?: HttpContext,
+  ): Observable<ReservationResponse> {
+    return this.http.post<ReservationResponse>(`${this.API_URL}/${id}/handover`, request, {
+      context,
+    });
+  }
+
+  cancelReservation(id: string, context?: HttpContext): Observable<ReservationResponse> {
+    return this.http.post<ReservationResponse>(`${this.API_URL}/${id}/cancel`, {}, { context });
   }
 }
