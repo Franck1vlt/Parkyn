@@ -145,6 +145,20 @@ describe('DetailsReservationComponent with the real ErrorInterceptor', () => {
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
+    // Le lecteur d'écran est dirigé vers le titre de la page affichée en place
+    it.each([403, 404])('focuses the not-found title on a %i', async (status: number) => {
+      await open();
+
+      answerReservation(status);
+      // Timers simulés : on laisse passer les tâches en attente sans attendre la stabilité
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+
+      const title = byId('not-found')?.querySelector('h1');
+      expect(title).toBeTruthy();
+      expect(document.activeElement).toBe(title);
+    });
+
     // Le statut est déclaré géré : l'intercepteur ne toaste pas
     it.each([403, 404])('shows no toast on a %i', async (status: number) => {
       await open();

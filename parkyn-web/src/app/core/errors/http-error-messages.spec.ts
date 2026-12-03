@@ -501,6 +501,58 @@ describe('httpErrorContext for the reservation actions', () => {
   });
 });
 
+const DELETE_USER_CONFLICT_TEXT =
+  "Cette action est impossible dans l'état actuel de l'utilisateur.";
+
+describe('describeHttpError for delete-user', () => {
+  // Le 403 ne révèle pas sa cause : même texte que le 404
+  it('describes a 403 with the single not-found-or-denied text', () => {
+    expect(describeHttpError(httpError(403), 'delete-user')).toBe(WRITE_DENIED_TEXT);
+  });
+
+  it('describes a 404 with the single not-found-or-denied text, never the API body', () => {
+    const message = describeHttpError(httpError(404, 'User not found'), 'delete-user');
+
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('User not found');
+  });
+
+  // Le texte du 409 ne dit pas la cause (soi-même ou dernier administrateur)
+  it('describes an impossible deletion on a 409 with a general text, never the API body', () => {
+    const message = describeHttpError(
+      httpError(409, 'Last admin cannot be disabled'),
+      'delete-user',
+    );
+
+    expect(message).toBe(DELETE_USER_CONFLICT_TEXT);
+    expect(message).not.toContain('Last admin');
+  });
+
+  it('words the 403 and 404 identically and the 409 differently', () => {
+    const [forbidden, notFound, conflict] = [403, 404, 409].map((status: number) =>
+      describeHttpError(httpError(status), 'delete-user'),
+    );
+
+    expect(forbidden).toBe(notFound);
+    expect(conflict).not.toBe(forbidden);
+  });
+
+  it.each([0, 400, 401, 418, 422, 429, 500])(
+    'returns exactly the generic message and never the API body for delete-user with status %i',
+    (status: number) => {
+      const message = describeHttpError(httpError(status, 'SQL boom'), 'delete-user');
+
+      expect(message).toBe('Une erreur est survenue');
+      expect(message).not.toContain('SQL boom');
+    },
+  );
+
+  // 403, 404 et 409 ont un texte propre ; 0 et 5xx restent à l'intercepteur
+  it('declares exactly 403, 404 and 409 as handled for delete-user', () => {
+    expect(httpErrorContext('delete-user').get(HANDLED_STATUSES)).toEqual([403, 404, 409]);
+  });
+});
+
 const UPDATE_VEHICLE_400_TEXT = "Les informations du véhicule n'ont pas pu être validées.";
 const STATUS_422_TEXT =
   "Ce changement de statut n'est pas possible dans l'état actuel du véhicule.";

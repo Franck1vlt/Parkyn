@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
 @Component({
@@ -10,7 +10,9 @@ import { Router } from '@angular/router';
       data-testid="not-found"
       class="flex flex-col items-center justify-center text-center py-16"
     >
-      <h1 class="text-2xl font-bold text-gray-800 mb-2">Page introuvable</h1>
+      <h1 #title tabindex="-1" class="text-2xl font-bold text-gray-800 mb-2 outline-none">
+        Page introuvable
+      </h1>
       <p class="text-gray-500 mb-6">Cette page est introuvable ou vous n'y avez pas accès.</p>
       <div class="flex items-center gap-3">
         <button
@@ -34,6 +36,12 @@ import { Router } from '@angular/router';
 export class NotFoundComponent {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
+
+  constructor() {
+    // Le titre prend le focus dès son affichage pour annoncer la page aux lecteurs d'écran
+    afterNextRender(() => this.title().nativeElement.focus());
+  }
 
   goBack(): void {
     // Page précédente dans l'application : retour arrière, sinon accueil

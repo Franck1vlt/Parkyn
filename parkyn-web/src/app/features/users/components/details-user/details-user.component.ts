@@ -2,7 +2,12 @@ import { Component, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { HeaderComponent } from '../../../../core/components/header/header.component';
 import { NotFoundComponent } from '../../../../core/components/not-found/not-found.component';
-import { httpErrorContext, isHandledHttpError } from '../../../../core/errors/http-error-messages';
+import {
+  describeHttpError,
+  httpErrorContext,
+  isHandledHttpError,
+} from '../../../../core/errors/http-error-messages';
+import { ToastService } from '../../../../core/services/toast.service';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { UserResponse, UsersService } from '../../../../core/services/users.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -21,6 +26,7 @@ export class DetailsUserComponent {
   loadState = signal<'ok' | 'notFound' | 'failed'>('ok');
   user = signal<UserResponse | undefined>(undefined);
   showDeleteModal = signal(false);
+  isSubmitting = signal(false);
   showUpdateModal = signal(false);
   userUpdateForm: FormGroup;
   showPasswordModal = signal(false);
@@ -33,6 +39,7 @@ export class DetailsUserComponent {
     private userService: UsersService,
     private fb: FormBuilder,
     private router: Router,
+    private toastService: ToastService,
   ) {
     this.userUpdateForm = this.fb.group({
       firstname: [''],
@@ -89,9 +96,25 @@ export class DetailsUserComponent {
   }
 
   deleteUser(id: string) {
-    this.userService.deleteUserById(id).subscribe(() => {
-      this.showDeleteModal.set(false);
-      this.router.navigate(['/users']);
+    // Garde anti double envoi
+    if (this.isSubmitting()) return;
+    this.isSubmitting.set(true);
+    this.userService.deleteUserById(id, httpErrorContext('delete-user')).subscribe({
+      next: () => {
+        // Utilisateur supprimé : retour à la liste sans toast
+        this.isSubmitting.set(false);
+        this.showDeleteModal.set(false);
+        this.router.navigate(['/users']);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isSubmitting.set(false);
+        // 0 et 5xx : le toast de l'intercepteur suffit, la modale reste ouverte
+        if (!isHandledHttpError(err, 'delete-user')) return;
+        this.showDeleteModal.set(false);
+        this.toastService.show(describeHttpError(err, 'delete-user'));
+        // 404 : l'utilisateur n'existe plus, retour à la liste
+        if (err.status === 404) this.router.navigate(['/users']);
+      },
     });
   }
 

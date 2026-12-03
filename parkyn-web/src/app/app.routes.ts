@@ -8,6 +8,7 @@ import { reservationsRoutes } from './features/reservations/reservations.routes'
 import { vehiclesRoutes } from './features/vehicles/vehicles.routes';
 import { ProfileComponent } from './features/profile/profile.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { NotFoundPageComponent } from './core/components/not-found-page/not-found-page.component';
 import { usersRoutes } from './features/users/users.routes';
 
 export const routes: Routes = [
@@ -22,4 +23,6 @@ export const routes: Routes = [
     data: { roles: ['ADMIN', 'AGENT'] },
   },
   { path: '', component: DashboardComponent, canActivate: [AuthGuard] },
+  // Toujours en dernier : toute URL inconnue, réservée aux utilisateurs connectés
+  { path: '**', component: NotFoundPageComponent, canActivate: [AuthGuard] },
 ];
