@@ -92,11 +92,11 @@ export class VehicleService {
     return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}/status`, request, { context });
   }
 
-  searchVehicles(query: string): Observable<Page<VehicleResponse>> {
+  searchVehicles(query: string, context?: HttpContext): Observable<Page<VehicleResponse>> {
     const params = new HttpParams()
       .set('search', query)
       .set('status', 'AVAILABLE')
       .set('size', '10');
-    return this.http.get<Page<VehicleResponse>>(this.API_URL, { params });
+    return this.http.get<Page<VehicleResponse>>(this.API_URL, { params, context });
   }
 }

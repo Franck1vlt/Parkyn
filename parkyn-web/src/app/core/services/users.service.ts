@@ -72,14 +72,14 @@ export class UsersService {
     return this.http.get<Page<UserResponse>>(`${this.API_URL}/drivers`, { context });
   }
 
-  searchAgents(query: string): Observable<Page<UserResponse>> {
+  searchAgents(query: string, context?: HttpContext): Observable<Page<UserResponse>> {
     const params = new HttpParams().set('search', query).set('size', '10').set('role', 'AGENT');
-    return this.http.get<Page<UserResponse>>(this.API_URL, { params });
+    return this.http.get<Page<UserResponse>>(this.API_URL, { params, context });
   }
 
-  searchDrivers(query: string): Observable<Page<UserResponse>> {
+  searchDrivers(query: string, context?: HttpContext): Observable<Page<UserResponse>> {
     const params = new HttpParams().set('search', query).set('size', '10');
-    return this.http.get<Page<UserResponse>>(`${this.API_URL}/drivers`, { params });
+    return this.http.get<Page<UserResponse>>(`${this.API_URL}/drivers`, { params, context });
   }
 
   reactivateUserById(id: string): Observable<UserResponse> {

@@ -625,6 +625,56 @@ describe('describeHttpError for update-vehicle-status', () => {
   );
 });
 
+const SEARCH_ACTIONS: [HttpAction, string][] = [
+  ['search-vehicles', "Vous n'avez pas accès à la recherche de véhicules."],
+  ['search-drivers', "Vous n'avez pas accès à la recherche de conducteurs."],
+  ['search-agents', "Vous n'avez pas accès à la recherche d'agents."],
+];
+
+describe('describeHttpError for the search actions', () => {
+  // Le 403 ne révèle pas sa cause : texte d'action général
+  it.each(SEARCH_ACTIONS)(
+    'describes a 403 for %s with its own text',
+    (action: HttpAction, text: string) => {
+      const message = describeHttpError(httpError(403, 'Forbidden by API'), action);
+
+      expect(message).toBe(text);
+      expect(message).not.toContain('Forbidden by API');
+    },
+  );
+
+  it('words the 403 differently for each search action', () => {
+    const texts = SEARCH_ACTIONS.map(([action]: [HttpAction, string]) =>
+      describeHttpError(httpError(403), action),
+    );
+
+    expect(new Set(texts).size).toBe(3);
+  });
+
+  // Les autres statuts donnent le message générique, jamais le corps de l'API
+  it.each(
+    SEARCH_ACTIONS.flatMap(([action]: [HttpAction, string]): [HttpAction, number][] =>
+      [0, 400, 401, 404, 418, 429, 500].map((status: number): [HttpAction, number] => [
+        action,
+        status,
+      ]),
+    ),
+  )(
+    'returns exactly the generic message and never the API body for %s with status %i',
+    (action: HttpAction, status: number) => {
+      const message = describeHttpError(httpError(status, { message: 'SQL boom' }), action);
+
+      expect(message).toBe('Une erreur est survenue');
+      expect(message).not.toContain('SQL boom');
+    },
+  );
+
+  // Seul le 403 est géré par le sélecteur, les autres statuts restent à l'intercepteur
+  it.each(SEARCH_ACTIONS)('declares exactly 403 as handled for %s', (action: HttpAction) => {
+    expect(httpErrorContext(action).get(HANDLED_STATUSES)).toEqual([403]);
+  });
+});
+
 describe('httpErrorContext for the vehicle write actions', () => {
   // 400, 403 et 404 ont un texte propre ; 0 et 5xx restent à l'intercepteur
   it('declares exactly 400, 403 and 404 as handled for update-vehicle', () => {
