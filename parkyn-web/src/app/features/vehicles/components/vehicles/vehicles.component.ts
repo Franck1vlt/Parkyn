@@ -6,6 +6,7 @@ import {
   httpErrorContext,
   isHandledHttpError,
 } from '../../../../core/errors/http-error-messages';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HeaderComponent } from '../../../../core/components/header/header.component';
 import { Page } from '../../../../core/models/page.model';
@@ -34,7 +35,12 @@ export class VehiclesComponent implements OnInit {
   constructor(
     private vehiclesService: VehicleService,
     private toastService: ToastService,
+    private auth: AuthService,
   ) {}
+
+  get canCreate(): boolean {
+    return this.auth.hasPermission('vehicle:create');
+  }
 
   ngOnInit(): void {
     this.loadVehicles();

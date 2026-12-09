@@ -6,6 +6,7 @@ import {
   httpErrorContext,
   isHandledHttpError,
 } from '../../../../core/errors/http-error-messages';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HeaderComponent } from '../../../../core/components/header/header.component';
 import { RouterLink } from '@angular/router';
@@ -37,7 +38,12 @@ export class ReservationsComponent implements OnInit {
     private reservationsService: ReservationsService,
     private vehicleService: VehicleService,
     private toastService: ToastService,
+    private auth: AuthService,
   ) {}
+
+  get canCreate(): boolean {
+    return this.auth.hasPermission('reservation:create:all', 'reservation:create:own');
+  }
 
   ngOnInit(): void {
     this.load();

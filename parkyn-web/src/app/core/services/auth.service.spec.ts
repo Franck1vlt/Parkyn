@@ -6,7 +6,7 @@ import { environment } from '../../../environments/environment';
 import { ErrorInterceptor } from '../interceptors/error.interceptor';
 import { HANDLED_BY_SCREEN, HANDLED_STATUSES } from '../interceptors/error-handling';
 import { ToastService } from './toast.service';
-import { AuthService, CurrentUser, LoginResponse } from './auth.service';
+import { AuthService, CurrentUser, LoginResponse, Role } from './auth.service';
 
 describe('AuthService', () => {
   const API = `${environment.apiUrl}/auth`;
@@ -20,6 +20,7 @@ describe('AuthService', () => {
     lastname: 'Dupont',
     email: 'jean@parkyn.app',
     role: 'DRIVER',
+    permissions: [],
   };
   const loginResponse = {
     access_token: 'access-1',
@@ -564,6 +565,129 @@ describe('AuthService', () => {
       expect(auth.hasRole('DRIVER')).toBe(true);
       expect(auth.hasRole('ADMIN', 'DRIVER')).toBe(true);
       expect(auth.hasRole('ADMIN', 'AGENT')).toBe(false);
+    });
+  });
+
+  describe('hasPermission', () => {
+    const profileWith = (permissions: string[], role: Role = 'DRIVER'): CurrentUser => ({
+      ...driver,
+      role,
+      permissions,
+    });
+
+    // La permission vient de /me : le rôle n'y change rien
+    it.each<Role>(['ADMIN', 'AGENT', 'DRIVER'])(
+      'is true for a permission listed by /me whatever the role (%s)',
+      (role) => {
+        const auth = createService();
+        loadProfile(auth, profileWith(['user:read:all'], role));
+
+        expect(auth.hasPermission('user:read:all')).toBe(true);
+        expect(auth.hasPermission('vehicle:delete')).toBe(false);
+      },
+    );
+
+    // Plusieurs permissions demandées : une seule suffit
+    it('is true when at least one of several permissions is listed', () => {
+      const auth = createService();
+      loadProfile(auth, profileWith(['vehicle:read']));
+
+      expect(auth.hasPermission('user:read:all', 'vehicle:read')).toBe(true);
+      expect(auth.hasPermission('vehicle:read', 'user:read:all')).toBe(true);
+      expect(auth.hasPermission('user:read:all', 'user:create')).toBe(false);
+    });
+
+    // La comparaison est exacte : ni portée voisine, ni préfixe, ni casse différente
+    it('matches the permission name exactly', () => {
+      const auth = createService();
+      loadProfile(auth, profileWith(['user:read:own']));
+
+      expect(auth.hasPermission('user:read:all')).toBe(false);
+      expect(auth.hasPermission('user:read')).toBe(false);
+      expect(auth.hasPermission('USER:READ:OWN')).toBe(false);
+
+      loadProfile(auth, profileWith(['user:read:all']));
+
+      expect(auth.hasPermission('user:read:own')).toBe(false);
+      expect(auth.hasPermission('user:read')).toBe(false);
+    });
+
+    // Sans argument, rien n'est demandé : la réponse est non
+    it('is false when no permission is asked for', () => {
+      const auth = createService();
+      loadProfile(auth, profileWith(['user:read:all', 'vehicle:read']));
+
+      expect(auth.hasPermission()).toBe(false);
+    });
+
+    // Un /me sans le champ permissions ne fait pas planter la vérification
+    it('is false without throwing when /me has no permissions field', () => {
+      const auth = createService();
+      const { permissions: _omitted, ...withoutPermissions } = driver;
+      loadProfile(auth, withoutPermissions as unknown as CurrentUser);
+
+      expect(() => auth.hasPermission('user:read:all')).not.toThrow();
+      expect(auth.hasPermission('user:read:all')).toBe(false);
+      expect(auth.hasPermission()).toBe(false);
+    });
+
+    // Avant le chargement du profil, même avec un access token, aucune permission
+    it('is false before /me has been loaded', () => {
+      const auth = createService();
+      expect(auth.hasPermission('user:read:all')).toBe(false);
+
+      signIn(auth);
+
+      expect(auth.hasPermission('user:read:all')).toBe(false);
+    });
+
+    const sessionEndings: [string, (auth: AuthService) => void][] = [
+      [
+        'a logout',
+        (auth) => {
+          auth.logout();
+          httpMock
+            .expectOne(`${API}/logout`)
+            .flush(null, { status: 204, statusText: 'No Content' });
+        },
+      ],
+      [
+        'a refused refresh',
+        (auth) => {
+          auth.refresh().subscribe({ error: () => {} });
+          httpMock
+            .expectOne(`${API}/refresh`)
+            .flush(null, { status: 401, statusText: 'Unauthorized' });
+        },
+      ],
+    ];
+
+    // Les permissions disparaissent avec la session
+    it.each(sessionEndings)(
+      'is false again once the session is cleared by %s',
+      (_label, endSession) => {
+        const auth = createService();
+        signIn(auth);
+        loadProfile(auth, profileWith(['user:read:all']));
+        expect(auth.hasPermission('user:read:all')).toBe(true);
+
+        endSession(auth);
+
+        expect(auth.hasPermission('user:read:all')).toBe(false);
+      },
+    );
+
+    // Les permissions restent en mémoire vive : jamais dans le stockage du navigateur
+    it('never writes the permissions to localStorage nor sessionStorage', () => {
+      const auth = createService();
+      signIn(auth);
+      loadProfile(auth, profileWith(['user:read:all', 'vehicle:create']));
+      auth.hasPermission('user:read:all');
+
+      const stored = JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]);
+      expect(stored).not.toContain('user:read:all');
+      expect(stored).not.toContain('vehicle:create');
+      expect(stored).not.toContain('permissions');
     });
   });
 

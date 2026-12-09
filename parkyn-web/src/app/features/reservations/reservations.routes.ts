@@ -3,25 +3,28 @@ import { DetailsReservationComponent } from './components/details-reservation/de
 import { NewReservationComponent } from './components/new-reservation/new-reservation.component';
 import { ReservationsComponent } from './components/reservations/reservations.component';
 import { AuthGuard } from '../../core/guards/auth.guard';
-import { RoleGuard } from '../../core/guards/role.guard';
+import { notNewSegmentGuard, permissionGuard } from '../../core/guards/permission.guard';
 
 export const reservationsRoutes: Routes = [
   {
     path: 'reservations/new',
     component: NewReservationComponent,
-    canActivate: [AuthGuard, RoleGuard],
-    data: { roles: ['ADMIN', 'AGENT'] },
+    canMatch: [permissionGuard],
+    canActivate: [AuthGuard],
+    data: { permissions: ['reservation:create:all', 'reservation:create:own'] },
   },
   {
     path: 'reservations/:id',
     component: DetailsReservationComponent,
-    canActivate: [AuthGuard, RoleGuard],
-    data: { roles: ['ADMIN', 'AGENT'] },
+    canMatch: [notNewSegmentGuard, permissionGuard],
+    canActivate: [AuthGuard],
+    data: { permissions: ['reservation:read:all', 'reservation:read:own'] },
   },
   {
     path: 'reservations',
     component: ReservationsComponent,
-    canActivate: [AuthGuard, RoleGuard],
-    data: { roles: ['ADMIN', 'AGENT'] },
+    canMatch: [permissionGuard],
+    canActivate: [AuthGuard],
+    data: { permissions: ['reservation:read:all', 'reservation:read:own'] },
   },
 ];

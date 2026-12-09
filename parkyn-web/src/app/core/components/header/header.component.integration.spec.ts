@@ -9,7 +9,7 @@ import { provideRouter, Router } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { QUIET_ERRORS } from '../../interceptors/error-handling';
 import { ErrorInterceptor } from '../../interceptors/error.interceptor';
-import { AuthService, CurrentUser } from '../../services/auth.service';
+import { AuthService, CurrentUser, Role } from '../../services/auth.service';
 import { NotificationResponse } from '../../services/notifications.service';
 import { ToastService } from '../../services/toast.service';
 import { HeaderComponent } from './header.component';
@@ -175,6 +175,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     lastname: 'Martin',
     email: 'alice@example.com',
     role: 'ADMIN',
+    permissions: [],
   };
   const userB: CurrentUser = {
     id: 'u2',
@@ -182,6 +183,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     lastname: 'Durand',
     email: 'bruno@example.com',
     role: 'AGENT',
+    permissions: [],
   };
 
   // Connecte un utilisateur par le vrai AuthService (réponse de GET /auth/me)
@@ -605,6 +607,156 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
 
       expect(consoleError).not.toHaveBeenCalled();
       expect(consoleLog).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('HeaderComponent navigation links by permission', () => {
+  const authUrl = `${environment.apiUrl}/auth`;
+  const notificationsUrl = `${environment.apiUrl}/notifications`;
+  // Catalogue des permissions posées en base par les migrations de l'API
+  const ALL_PERMISSIONS = [
+    'reservation:read:own',
+    'reservation:read:all',
+    'reservation:create:own',
+    'reservation:create:all',
+    'reservation:update:own',
+    'reservation:update:all',
+    'reservation:cancel:own',
+    'reservation:cancel:all',
+    'reservation:return:all',
+    'reservation:handover:all',
+    'vehicle:read',
+    'vehicle:create',
+    'vehicle:update',
+    'vehicle:delete',
+    'vehicle:status:update',
+    'user:read:own',
+    'user:read:all',
+    'user:create',
+    'user:update',
+    'user:status:update',
+    'user:roles:assign',
+    'roles:manage',
+    'notification:read:own',
+    'dashboard:read:all',
+  ];
+  const LINK_HREFS = ['/reservations', '/vehicles', '/users'];
+  // Permissions qui ouvrent chaque lien : une seule suffit
+  const LINK_PERMISSIONS: Record<string, string[]> = {
+    '/reservations': ['reservation:read:all', 'reservation:read:own'],
+    '/vehicles': ['vehicle:read'],
+    '/users': ['user:read:all'],
+  };
+  // Quatre cas par lien : permission présente ou non, menu mobile fermé ou ouvert
+  const linkCases = LINK_HREFS.flatMap((href: string) =>
+    [true, false].flatMap((granted: boolean) =>
+      [false, true].map((menuOpen: boolean): [string, boolean, boolean] => [
+        href,
+        granted,
+        menuOpen,
+      ]),
+    ),
+  );
+
+  let fixture: ComponentFixture<HeaderComponent>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    // Timers simulés : le header relance ses notifications toutes les 2 minutes
+    vi.useFakeTimers();
+    await TestBed.configureTestingModule({
+      imports: [HeaderComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    httpMock
+      .match((r: HttpRequest<unknown>) => r.url === notificationsUrl)
+      .forEach((r: TestRequest) => r.flush([]));
+    httpMock.verify();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  // Profil chargé par le vrai AuthService (réponse de GET /auth/me), puis header affiché
+  function render(permissions: string[], role: Role = 'DRIVER') {
+    const me: CurrentUser = {
+      id: 'u1',
+      firstname: 'Alice',
+      lastname: 'Martin',
+      email: 'alice@example.com',
+      role,
+      permissions,
+    };
+    TestBed.inject(AuthService).currentUserDetails().subscribe();
+    httpMock.expectOne(`${authUrl}/me`).flush(me);
+    fixture = TestBed.createComponent(HeaderComponent);
+    fixture.detectChanges();
+  }
+
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function buttonByText(text: string): HTMLButtonElement | undefined {
+    return Array.from(host().querySelectorAll('button')).find(
+      (b: HTMLButtonElement) => b.textContent?.trim() === text,
+    );
+  }
+
+  function openMobileMenu() {
+    buttonByText('Open main menu')!.click();
+    fixture.detectChanges();
+  }
+
+  // Le bouton rond porte les initiales : AM pour Alice Martin
+  function openProfileMenu() {
+    buttonByText('AM')!.click();
+    fixture.detectChanges();
+  }
+
+  // Nombre de liens vers cette adresse : un dans la barre, un de plus dans le menu mobile ouvert
+  function linkCount(href: string): number {
+    return host().querySelectorAll(`a[href="${href}"]`).length;
+  }
+
+  it.each(linkCases)(
+    'shows the %s link only with its permission (permission granted: %s, mobile menu open: %s)',
+    (href: string, granted: boolean, menuOpen: boolean) => {
+      const opening = LINK_PERMISSIONS[href];
+      // Accordée : la seule permission du lien ; refusée : tout le catalogue sauf celles du lien
+      render(granted ? [opening[0]] : ALL_PERMISSIONS.filter((p: string) => !opening.includes(p)));
+      if (menuOpen) openMobileMenu();
+
+      const expected = granted ? (menuOpen ? 2 : 1) : 0;
+      expect(linkCount(href)).toBe(expected);
+    },
+  );
+
+  // Sans permission, la navigation disparaît mais le profil et la déconnexion restent
+  it('shows no navigation link without permission but keeps the profile and logout entries', () => {
+    render([], 'ADMIN');
+    openMobileMenu();
+    openProfileMenu();
+
+    LINK_HREFS.forEach((href: string) => expect(linkCount(href)).toBe(0));
+    expect(linkCount('/profile')).toBe(1);
+    expect(buttonByText('Se déconnecter')).toBeDefined();
+  });
+
+  // Lire ses seules réservations suffit pour voir le lien
+  it.each([false, true])(
+    'shows the reservations link with reservation:read:own alone (mobile menu open: %s)',
+    (menuOpen: boolean) => {
+      render(['reservation:read:own']);
+      if (menuOpen) openMobileMenu();
+
+      expect(linkCount('/reservations')).toBe(menuOpen ? 2 : 1);
     },
   );
 });

@@ -98,6 +98,10 @@ export class UsersComponent implements OnInit {
     return classes[role] ?? '';
   }
 
+  get canCreate(): boolean {
+    return this.auth.hasPermission('user:create');
+  }
+
   get isAdmin(): boolean {
     return this.auth.hasRole('ADMIN');
   }
