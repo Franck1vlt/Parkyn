@@ -5,8 +5,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.AccountExpiredException;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.authentication.CredentialsExpiredException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -62,8 +67,37 @@ public class SecurityConfig {
     }
 
     @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
-        return config.getAuthenticationManager();
+    public DaoAuthenticationProvider daoAuthenticationProvider(
+        UserDetailsServiceImpl userDetailsService, PasswordEncoder passwordEncoder
+    ) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        // Sans ceci, le re-hachage des anciens hash BCrypt disparaît sans erreur
+        provider.setUserDetailsPasswordService(userDetailsService);
+        // Le statut (isEnabled) n'est plus testé avant le mot de passe : sinon un compte non actif répond plus vite
+        provider.setPreAuthenticationChecks(user -> {
+            if (!user.isAccountNonLocked()) {
+                throw new LockedException("Compte verrouillé");
+            }
+            if (!user.isAccountNonExpired()) {
+                throw new AccountExpiredException("Compte expiré");
+            }
+        });
+        // Après le mot de passe, et avant le re-hachage fait à la création de l'authentification réussie
+        provider.setPostAuthenticationChecks(user -> {
+            if (!user.isCredentialsNonExpired()) {
+                throw new CredentialsExpiredException("Identifiants expirés");
+            }
+            if (!user.isEnabled()) {
+                throw new DisabledException("Compte non actif");
+            }
+        });
+        return provider;
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(DaoAuthenticationProvider provider) {
+        return new ProviderManager(provider);
     }
 
     @Bean
