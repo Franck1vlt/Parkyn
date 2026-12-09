@@ -5,9 +5,11 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { environment } from '../../../../environments/environment';
+import { QUIET_ERRORS } from '../../interceptors/error-handling';
 import { ErrorInterceptor } from '../../interceptors/error.interceptor';
+import { AuthService, CurrentUser } from '../../services/auth.service';
 import { NotificationResponse } from '../../services/notifications.service';
 import { ToastService } from '../../services/toast.service';
 import { HeaderComponent } from './header.component';
@@ -67,6 +69,8 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
 
     httpMock = TestBed.inject(HttpTestingController);
     show = vi.spyOn(TestBed.inject(ToastService), 'show');
+    // La fin de session redirige vers /login : on évite la vraie navigation
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -91,17 +95,13 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  // Vide l'éventuelle erreur non gérée : elle est vérifiée dans son propre test
-  function drainUnhandledErrors() {
-    try {
-      vi.advanceTimersByTime(0);
-    } catch {
-      // ignoré ici
-    }
+  // Indique si la requête a été envoyée avec le jeton de silence
+  function isQuiet(request: TestRequest): boolean {
+    return request.request.context.get(QUIET_ERRORS);
   }
 
   // Referme la requête de la liste : un tableau la réussit, un nombre la fait échouer
-  function answerList(outcome: NotificationResponse[] | number, target = fixture) {
+  function answerList(outcome: NotificationResponse[] | number, target = fixture): TestRequest[] {
     const requests = httpMock.match(isList);
     requests.forEach((r: TestRequest) => {
       if (Array.isArray(outcome)) r.flush(outcome);
@@ -110,7 +110,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     });
     target.detectChanges();
     expect(requests).toHaveLength(1);
-    if (typeof outcome === 'number') drainUnhandledErrors();
+    return requests;
   }
 
   // Referme une requête d'écriture avec une erreur, sans vider les erreurs non gérées
@@ -125,9 +125,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
   }
 
   function bellButton(): HTMLButtonElement {
-    return Array.from(host().querySelectorAll('button')).find((b: HTMLButtonElement) =>
-      b.textContent?.includes('View notifications'),
-    )!;
+    return host().querySelector<HTMLButtonElement>('[data-testid="notifications-bell"]')!;
   }
 
   // Ouvre le menu : l'ouverture relance un chargement
@@ -149,7 +147,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
   }
 
   function items(): HTMLElement[] {
-    return Array.from(host().querySelectorAll<HTMLElement>('a.cursor-pointer'));
+    return Array.from(host().querySelectorAll<HTMLElement>('[data-testid="notification-item"]'));
   }
 
   function itemLabels(): string[] {
@@ -157,18 +155,108 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
   }
 
   function unreadDots(): number {
-    return host().querySelectorAll('a.cursor-pointer span.bg-orange-400').length;
+    return host().querySelectorAll('[data-testid="notification-unread-dot"]').length;
   }
 
   function badge(): string | null {
-    return host().querySelector('span.bg-red-500')?.textContent?.trim() ?? null;
+    const element = host().querySelector('[data-testid="notifications-badge"]');
+    return element?.textContent?.trim() ?? null;
   }
 
   function markAllButton(): HTMLButtonElement {
-    return Array.from(host().querySelectorAll('button')).find((b: HTMLButtonElement) =>
-      b.textContent?.includes('Marquer toutes comme lues'),
-    )!;
+    return host().querySelector<HTMLButtonElement>('[data-testid="notifications-mark-all"]')!;
   }
+
+  const authUrl = `${environment.apiUrl}/auth`;
+  const userA: CurrentUser = {
+    id: 'u1',
+    firstname: 'Alice',
+    lastname: 'Martin',
+    email: 'alice@example.com',
+    role: 'ADMIN',
+  };
+  const userB: CurrentUser = {
+    id: 'u2',
+    firstname: 'Bruno',
+    lastname: 'Durand',
+    email: 'bruno@example.com',
+    role: 'AGENT',
+  };
+
+  // Connecte un utilisateur par le vrai AuthService (réponse de GET /auth/me)
+  function signIn(user: CurrentUser) {
+    TestBed.inject(AuthService).currentUserDetails().subscribe();
+    httpMock.expectOne(`${authUrl}/me`).flush(user);
+  }
+
+  // Fin de session par déconnexion explicite (POST /auth/logout répondu)
+  function endSessionByLogout() {
+    TestBed.inject(AuthService).logout();
+    httpMock.expectOne({ method: 'POST', url: `${authUrl}/logout` }).flush(null);
+  }
+
+  // Fin de session par effacement local : le refresh est refusé (401)
+  function endSessionByRefreshRefusal() {
+    TestBed.inject(AuthService)
+      .refresh()
+      .subscribe({ error: () => {} });
+    httpMock
+      .expectOne({ method: 'POST', url: `${authUrl}/refresh` })
+      .flush('', { status: 401, statusText: 'Unauthorized' });
+  }
+
+  const sessionEnds: [string, () => void][] = [
+    ['an explicit logout', endSessionByLogout],
+    ['a refused refresh clearing the local session', endSessionByRefreshRefusal],
+  ];
+
+  // Détruit le header de l'utilisateur A, termine sa session et connecte B
+  async function switchToUserB(endSession: () => void) {
+    fixtures.splice(0).forEach((f: ComponentFixture<HeaderComponent>) => f.destroy());
+    endSession();
+    await vi.advanceTimersByTimeAsync(0);
+    signIn(userB);
+  }
+
+  it.each(sessionEnds)(
+    'runs the initial and periodic loads for the next user after a 403 then %s',
+    async (_label: string, endSession: () => void) => {
+      signIn(userA);
+      fixture = createHeader();
+      answerList(403);
+      await switchToUserB(endSession);
+
+      fixture = createHeader();
+      answerList([unread1]);
+      await vi.advanceTimersByTimeAsync(REFRESH_MS);
+      answerList([unread1, unread2]);
+
+      expect(badge()).toBe('2');
+      expect(show).toHaveBeenCalledTimes(1);
+      expect(show).toHaveBeenCalledWith('Accès refusé');
+    },
+  );
+
+  const outageThenSessionEnd = sessionEnds.flatMap(([label, end]: [string, () => void]) =>
+    [0, 500].map((status: number): [string, () => void, number] => [label, end, status]),
+  );
+
+  it.each(outageThenSessionEnd)(
+    'toasts the first outage of the next user after an outage then %s (status %i)',
+    async (_label: string, endSession: () => void, status: number) => {
+      signIn(userA);
+      fixture = createHeader();
+      answerList(status);
+      expect(show).toHaveBeenCalledTimes(1);
+      await switchToUserB(endSession);
+
+      fixture = createHeader();
+      const requests = answerList(status);
+
+      expect(isQuiet(requests[0])).toBe(false);
+      expect(show).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it('stops the refresh interval of a header once it is destroyed', async () => {
     const first = createHeader();
@@ -309,28 +397,63 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     expect(show).not.toHaveBeenCalled();
   });
 
-  it('shows one access denied toast on a 403 and keeps reloading afterwards', async () => {
+  // Après un 403 : un seul toast, puis plus aucune requête périodique
+  it('shows one access denied toast on a 403 and stops the periodic reload', async () => {
     fixture = createHeader();
     answerList([]);
     await vi.advanceTimersByTimeAsync(REFRESH_MS);
-
     answerList(403);
 
     expect(show).toHaveBeenCalledTimes(1);
     expect(show).toHaveBeenCalledWith('Accès refusé');
 
-    await vi.advanceTimersByTimeAsync(REFRESH_MS);
-    answerList([unread1]);
+    await vi.advanceTimersByTimeAsync(3 * REFRESH_MS);
+    const requests = httpMock.match(isList);
+    requests.forEach((r: TestRequest) => r.flush([]));
 
-    expect(badge()).toBe('1');
+    expect(requests).toHaveLength(0);
     expect(show).toHaveBeenCalledTimes(1);
   });
 
+  it('reloads again when the menu is reopened after a 403', async () => {
+    fixture = createHeader();
+    answerList(403);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    expect(httpMock.match(isList)).toHaveLength(0);
+
+    openMenu();
+    answerList([unread1]);
+
+    expect(badge()).toBe('1');
+    expect(itemLabels()).toHaveLength(1);
+    expect(errorElement()).toBeNull();
+  });
+
+  it('does not start any reload in a header recreated after a 403 until the menu is opened', async () => {
+    const first = createHeader();
+    answerList(403, first);
+    first.destroy();
+
+    fixture = createHeader();
+    await vi.advanceTimersByTimeAsync(3 * REFRESH_MS);
+    const requests = httpMock.match(isList);
+    requests.forEach((r: TestRequest) => r.flush([]));
+
+    expect(requests).toHaveLength(0);
+    expect(show).toHaveBeenCalledTimes(1);
+
+    openMenu();
+    answerList([unread1]);
+
+    expect(badge()).toBe('1');
+  });
+
+  // Panne (0, 5xx) : un seul toast global, puis silence jusqu'au retour de l'API
   it.each<[number, string]>([
     [0, 'Serveur injoignable'],
     [500, 'Erreur serveur interne'],
   ])(
-    'shows one global toast per failed reload on repeated %i failures',
+    'shows one global toast on the first %i failure then stays silent on later reloads',
     async (status: number, text: string) => {
       fixture = createHeader();
       answerList(status);
@@ -338,11 +461,122 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
       answerList(status);
       await vi.advanceTimersByTimeAsync(REFRESH_MS);
       answerList(status);
+      openMenu();
+      answerList(status);
 
-      expect(show).toHaveBeenCalledTimes(3);
-      show.mock.calls.forEach((call: unknown[]) => expect(call).toEqual([text]));
+      expect(show).toHaveBeenCalledTimes(1);
+      expect(show).toHaveBeenCalledWith(text);
     },
   );
+
+  it('sends the first reload of a header without the quiet flag', () => {
+    fixture = createHeader();
+
+    const requests = answerList([]);
+
+    expect(isQuiet(requests[0])).toBe(false);
+  });
+
+  it.each([0, 500])(
+    'sends the periodic reload and the menu reload with the quiet flag after a %i failure',
+    async (status: number) => {
+      fixture = createHeader();
+      answerList(status);
+      await vi.advanceTimersByTimeAsync(REFRESH_MS);
+      const periodic = answerList(status);
+      openMenu();
+      const onOpen = answerList(status);
+
+      expect(isQuiet(periodic[0])).toBe(true);
+      expect(isQuiet(onOpen[0])).toBe(true);
+    },
+  );
+
+  it('sends the quiet flag on the reload that follows a failure and drops it after a success', async () => {
+    fixture = createHeader();
+    answerList(500);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    const whileDown = answerList([unread1]);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    const afterRecovery = answerList([unread1]);
+
+    expect(isQuiet(whileDown[0])).toBe(true);
+    expect(isQuiet(afterRecovery[0])).toBe(false);
+  });
+
+  it('shows a new toast when the API fails again after a success', async () => {
+    fixture = createHeader();
+    answerList(500);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    answerList(500);
+    expect(show).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    answerList([]);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    answerList(500);
+
+    expect(show).toHaveBeenCalledTimes(2);
+    expect(show).toHaveBeenLastCalledWith('Erreur serveur interne');
+  });
+
+  it('stays silent in a header recreated during an outage', () => {
+    const first = createHeader();
+    answerList(500, first);
+    first.destroy();
+
+    fixture = createHeader();
+    const requests = answerList(500);
+
+    expect(isQuiet(requests[0])).toBe(true);
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith('Erreur serveur interne');
+  });
+
+  it('keeps the inline load error visible while the global toast is silenced', async () => {
+    fixture = createHeader();
+    answerList(500);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    answerList(500);
+    openMenu();
+    answerList(500);
+
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(errorElement()?.textContent?.trim()).toBe(LOAD_ERROR);
+  });
+
+  // Les actions de l'utilisateur toastent toujours, même pendant une panne signalée
+  it('still toasts when marking one notification read fails during an outage', async () => {
+    openWithLoaded([unread1, unread2]);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    answerList(500);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    answerList(500);
+    expect(show).toHaveBeenCalledTimes(1);
+
+    items()[0].click();
+    failWrite(isMarkOne('n1'), 500);
+
+    expect(show).toHaveBeenCalledTimes(2);
+    expect(show).toHaveBeenLastCalledWith('Erreur serveur interne');
+    expect(badge()).toBe('2');
+  });
+
+  it('still toasts when marking all notifications read fails during an outage', async () => {
+    openWithLoaded([unread1, unread2]);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    answerList(0);
+    await vi.advanceTimersByTimeAsync(REFRESH_MS);
+    answerList(0);
+    expect(show).toHaveBeenCalledTimes(1);
+
+    markAllButton().click();
+    failWrite(isMarkAll, 0);
+
+    expect(show).toHaveBeenCalledTimes(2);
+    expect(show).toHaveBeenLastCalledWith('Serveur injoignable');
+    expect(badge()).toBe('2');
+  });
 
   it.each([0, 401, 403, 500])(
     'writes nothing to the console when a load fails with a %i',
@@ -367,7 +601,6 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
       failWrite(isMarkOne('n1'), status);
       markAllButton().click();
       failWrite(isMarkAll, status);
-      drainUnhandledErrors();
 
       expect(consoleError).not.toHaveBeenCalled();
       expect(consoleLog).not.toHaveBeenCalled();
