@@ -4,6 +4,11 @@ on:
     branches: [dev, main]
   pull_request:
 
+# Une seule exécution par branche : une nouvelle poussée annule la précédente
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -35,3 +40,33 @@ jobs:
       - run: npx prettier --check .
       - run: npm test -- --watch=false
       - run: npm run build
+
+  # Retour rapide : tests sans Docker (profil Maven unit)
+  backend-unit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: parkyn-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: ./mvnw -B test -Punit
+
+  # Tests d'intégration (Testcontainers) : Docker est disponible sur ubuntu-latest
+  backend-integration:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: parkyn-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: ./mvnw -B test -Pintegration

@@ -36,6 +36,7 @@ Projet solo, dépôt public. Priorité : code propre, outils open source courant
 - Après un changement de l'API : reconstruire `api`, puis `docker compose restart nginx` (nginx garde l'ancienne IP du conteneur)
 - Tests backend : `cd parkyn-api && ./mvnw clean test` (Windows : `.\mvnw.cmd clean test`, `JAVA_HOME` sur un JDK 21)
 - Un seul test : `./mvnw test -Dtest=RateLimitTest`
+- Tests sans Docker : `./mvnw test -Punit` ; tests d'intégration seuls : `./mvnw test -Pintegration` (marqués `@Tag("integration")` par `@IntegrationTest` et `@RepositoryTest` ; sans profil, tout tourne)
 - Build backend : `cd parkyn-api && ./mvnw verify`
 - Tests frontend : `cd parkyn-web && npm test`
 - Format frontend : `cd parkyn-web && npx prettier --check src` (pas de script `lint` pour l'instant)
