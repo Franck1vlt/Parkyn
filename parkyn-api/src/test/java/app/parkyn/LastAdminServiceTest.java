@@ -151,7 +151,7 @@ class LastAdminServiceTest {
         return jdbc.queryForObject("SELECT status FROM users WHERE id = ?", String.class, userId);
     }
 
-    // Preuve déterministe : PostgreSQL montre une autre session de la base en attente d'un verrou
+    // Preuve déterministe : une autre session attend un verrou (pas de filtre sur state, non fiable en attente)
     private void awaitSessionBlockedOnLock(Future<?> running) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (System.nanoTime() < deadline) {
@@ -160,7 +160,7 @@ class LastAdminServiceTest {
             }
             Integer waiting = jdbc.queryForObject(
                 "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                    + "AND pid <> pg_backend_pid() AND state = 'active' AND wait_event_type = 'Lock'",
+                    + "AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'",
                 Integer.class);
             if (waiting != null && waiting > 0) {
                 return;
