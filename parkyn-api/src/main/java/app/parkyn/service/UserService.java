@@ -1,7 +1,13 @@
 package app.parkyn.service;
 
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
+import org.hibernate.exception.ConstraintViolationException;
+
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -29,6 +35,12 @@ public class UserService {
     // Un administrateur = utilisateur actif qui détient cette permission (scope non filtré : PLATFORM viendra plus tard)
     public static final String ADMIN_PERMISSION = "roles:manage";
     private static final String LAST_ADMIN_MESSAGE = "Impossible : l'entreprise doit garder au moins un administrateur actif";
+
+    private static final String EMAIL_TAKEN_MESSAGE = "Cette adresse email est déjà utilisée";
+    // Les deux unicités de l'email : contrainte UNIQUE de V1 et index sur lower(email) de V7 (PostgreSQL contrôle la première)
+    private static final String EMAIL_UNIQUE_KEY_NAME = "users_email_key";
+    private static final String EMAIL_INDEX_NAME = "idx_users_email_lower";
+    private static final Set<String> EMAIL_UNIQUE_CONSTRAINTS = Set.of(EMAIL_UNIQUE_KEY_NAME, EMAIL_INDEX_NAME);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -92,6 +104,7 @@ public class UserService {
         boolean removesAdminRole = Boolean.FALSE.equals(request.active())
             || (request.role() != null && !roleAssignmentService.grants(request.role(), ADMIN_PERMISSION));
         rejectLastAdminRemoval(user, removesAdminRole);
+        rejectEmailTaken(user, request.email());
 
         if (request.firstname() != null) user.setFirstName(request.firstname());
         if (request.lastname()  != null) user.setLastName(request.lastname());
@@ -101,7 +114,15 @@ public class UserService {
         if (request.active()    != null) user.setActive(request.active());
         // Compte désactivé : ses sessions sont révoquées tout de suite, sans attendre le prochain refresh
         if (Boolean.FALSE.equals(request.active())) sessionService.revokeAll(user);
-        return UserResponse.from(userRepository.saveAndFlush(user));
+        try {
+            return UserResponse.from(userRepository.saveAndFlush(user));
+        } catch (DataIntegrityViolationException e) {
+            // Course : l'index unique refuse un email pris entre le contrôle et l'écriture
+            if (isEmailIndexViolation(e)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN_MESSAGE);
+            }
+            throw e;
+        }
     }
 
     @Transactional
@@ -150,6 +171,29 @@ public class UserService {
 
     private User findActiveUser(UUID id){
         return userRepository.findById(id).filter(v -> v.getStatus() == User.Status.ACTIVE).orElseThrow(() -> new ResponseStatusException(HttpStatusCode.valueOf(404), "User not found"));
+    }
+
+    // Refuse (409) un email déjà pris dans n'importe quel tenant ; sans effet si l'email ne change pas
+    private void rejectEmailTaken(User target, String requestedEmail) {
+        if (requestedEmail == null) return;
+        String normalized = User.normalizeEmail(requestedEmail);
+        if (normalized.equals(target.getEmail())) return;
+        if (userRepository.existsByEmailInAnyTenant(normalized)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, EMAIL_TAKEN_MESSAGE);
+        }
+    }
+
+    // Vrai si la violation porte sur l'une des deux unicités de l'email (les autres ne sont pas converties)
+    private boolean isEmailIndexViolation(DataIntegrityViolationException e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException cve && cve.getConstraintName() != null) {
+                return EMAIL_UNIQUE_CONSTRAINTS.contains(cve.getConstraintName().toLowerCase(Locale.ROOT));
+            }
+            if (cause.getCause() == cause) break;
+        }
+        // Repli : le nom n'est pas fourni par Hibernate, on cherche dans le message de la cause racine
+        String message = NestedExceptionUtils.getMostSpecificCause(e).getMessage();
+        return message != null && EMAIL_UNIQUE_CONSTRAINTS.stream().anyMatch(message::contains);
     }
 
     // Refuse (409) qu'un utilisateur désactive son propre compte

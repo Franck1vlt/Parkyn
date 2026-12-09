@@ -206,6 +206,7 @@ class TenantIsolationTest {
         POST   | /api/v1/reservations/{reservationA}/return   | RETURN                   | 409
         GET    | /api/v1/users/{driverA}                      |                          | 200
         PATCH  | /api/v1/users/{driverA}                      | {"firstname":"Pirate"}   | 200
+        PATCH  | /api/v1/users/{driverA}                      | {"email":"agent@a.test"} | 409
         DELETE | /api/v1/users/{driverA}                      |                          | 204
         PATCH  | /api/v1/users/{disabledA}/reactivate         |                          | 200
         PATCH  | /api/v1/notifications/{notificationA}/read   |                          | 204
