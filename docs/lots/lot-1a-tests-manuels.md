@@ -128,3 +128,50 @@ Notifications du header :
 9. Avec une notification non lue, `docker compose stop api`, puis la marquer comme lue.
    Attendu : toast global « Serveur injoignable », la notification reste non lue. Idem pour « Tout marquer comme lu ».
 10. Question Q-S8 (en attente) : si l'API répond `403` aux notifications, le toast « Accès refusé » revient à chaque rechargement. Constat à noter, pas de test possible sans changer les droits.
+
+## F4 : toasts d'erreur, header silencieux, accessibilité
+
+Connecté en ADMIN. Textes de référence : `docs/lots/textes-des-toasts.md`. Après chaque `docker compose start api`, faire `docker compose restart nginx`.
+
+Toasts selon le statut :
+
+1. Ouvrir un véhicule dans un onglet, le supprimer depuis un second onglet, puis le supprimer dans le premier.
+   Attendu : toast « Action impossible : élément introuvable ou accès refusé. » (même texte que pour un refus de droit), pas de corps d'API affiché.
+2. Créer un utilisateur avec un email déjà utilisé.
+   Attendu : message en ligne sous l'email (pas de toast).
+3. Créer une réservation sur une période où le véhicule est déjà pris.
+   Attendu : toast « Ce véhicule n'est pas disponible sur cette période. ».
+4. Connecté en AGENT, tenter de créer un véhicule (URL de création directe).
+   Attendu : toast « Création impossible : accès refusé. » ; pas de précision sur la cause.
+5. `docker compose stop api`, puis déclencher une action.
+   Attendu : toast « Serveur injoignable », sans référence ; modale ouverte et saisie conservée.
+6. Provoquer un `5xx` si possible (sinon couvert par les tests).
+   Attendu : toast « Erreur serveur interne », avec référence copiable.
+
+Header silencieux après une panne :
+
+7. `docker compose stop api` avec le menu des notifications fermé, attendre deux rechargements (4 minutes).
+   Attendu : un seul toast « Serveur injoignable » (première panne), pas de nouveau toast aux relances suivantes.
+8. `docker compose start api`, `restart nginx`, attendre le rechargement, puis recouper l'API.
+   Attendu : la reprise est silencieuse, la panne suivante est de nouveau toastée une fois.
+
+Modales au clavier (remise des clés, modification de véhicule, annulation) :
+
+9. Ouvrir la modale avec Entrée sur son bouton.
+   Attendu : le focus arrive dans le premier champ prévu (ou le bouton d'action), Tab reste utilisable dans la modale.
+10. Appuyer sur Escape.
+    Attendu : la modale se ferme et le focus revient sur le bouton qui l'a ouverte.
+11. Lancer l'envoi (API arrêtée ou lente) et appuyer sur Escape pendant l'envoi.
+    Attendu : la modale ne se ferme pas.
+12. Avec un lecteur d'écran si possible (NVDA) : à l'ouverture, annonce d'une boîte de dialogue ; le contenu derrière n'est pas lu (`aria-modal`).
+13. Modale « Modifier » d'un utilisateur : non vérifiée (cassée, laissée telle quelle, voir Q-S4).
+
+Menus de sélection au clavier (`/reservations/new` : véhicule, conducteur, agent) :
+
+14. Taper quelques lettres, puis flèche bas.
+    Attendu : la première option devient active, flèche haut revient, sans sortir de la liste.
+15. Entrée sur une option active.
+    Attendu : l'option est choisie ; Entrée sans option active ne choisit rien.
+16. Avec un lecteur d'écran si possible : le champ est annoncé comme liste déroulante avec saisie, l'option active est annoncée à chaque flèche, « Recherche... », « Aucun résultat. » et « Recherche impossible. Réessayez. » sont annoncés.
+17. Taper un texte qui ne correspond à rien.
+    Attendu : « Aucun résultat. » sous le champ (texte NOUVEAU, à valider par Franck).
