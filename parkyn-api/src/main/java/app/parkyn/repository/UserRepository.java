@@ -7,11 +7,13 @@ import java.util.UUID;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import app.parkyn.model.User;
+import jakarta.persistence.LockModeType;
 
 public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificationExecutor<User> {
     @EntityGraph(attributePaths = "roles")
@@ -38,5 +40,22 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     WHERE u.id = :userId
     """)
     Set<String> findPermissionCodesByUserId(@Param("userId") UUID userId);
+
+    // Admins actifs du tenant, verrouillés (SELECT ... FOR UPDATE) jusqu'à la fin de la transaction, triés par id
+    // pour que deux transactions les verrouillent dans le même ordre. Le IN évite DISTINCT, interdit avec FOR UPDATE.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+    SELECT u FROM User u
+    WHERE u.tenantId = :tenantId AND u.status = :status
+      AND u.id IN (
+        SELECT u2.id FROM User u2
+        JOIN u2.roles r
+        JOIN r.permissions p
+        WHERE p.code = :permissionCode)
+    ORDER BY u.id
+    """)
+    List<User> findActiveHoldersForUpdate(@Param("tenantId") UUID tenantId,
+                                          @Param("status") User.Status status,
+                                          @Param("permissionCode") String permissionCode);
 
 }

@@ -13,6 +13,14 @@ public class RoleAssignmentService {
     private final PermissionService permissionService;
     private final RoleRepository roleRepository;
  
+    // Le rôle système demandé porte-t-il cette permission ? (décision par les permissions, pas par le nom)
+    public boolean grants(User.Role role, String permissionCode) {
+        return roleRepository.findByNameAndTenantIdIsNull(role.name())
+            .orElseThrow(() -> new IllegalStateException("Role système introuvable : " + role.name()))
+            .getPermissions().stream()
+            .anyMatch(p -> permissionCode.equals(p.getCode()));
+    }
+
     public void assign(User user, User.Role role) {
         var systemRole = roleRepository.findByNameAndTenantIdIsNull(role.name())
             .orElseThrow(() -> new IllegalStateException("Role système introuvable : " + role.name()));

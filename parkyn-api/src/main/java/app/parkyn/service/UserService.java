@@ -26,6 +26,10 @@ import app.parkyn.model.User;
 @RequiredArgsConstructor
 public class UserService {
 
+    // Un administrateur = utilisateur actif qui détient cette permission (scope non filtré : PLATFORM viendra plus tard)
+    public static final String ADMIN_PERMISSION = "roles:manage";
+    private static final String LAST_ADMIN_MESSAGE = "Impossible : l'entreprise doit garder au moins un administrateur actif";
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserAccessPolicy userAccessPolicy;
@@ -85,6 +89,9 @@ public class UserService {
         enforce(userAccessPolicy.decide(currentUser, UserAction.UPDATE, user));
         enforce(userAccessPolicy.decideRoleAssignment(currentUser, request.role()));
         if (Boolean.FALSE.equals(request.active())) rejectSelfDeactivation(currentUser, user);
+        boolean removesAdminRole = Boolean.FALSE.equals(request.active())
+            || (request.role() != null && !roleAssignmentService.grants(request.role(), ADMIN_PERMISSION));
+        rejectLastAdminRemoval(user, removesAdminRole);
 
         if (request.firstname() != null) user.setFirstName(request.firstname());
         if (request.lastname()  != null) user.setLastName(request.lastname());
@@ -102,6 +109,7 @@ public class UserService {
         User user = findActiveUser(id);
         enforce(userAccessPolicy.decide(currentUser, UserAction.DELETE, user));
         rejectSelfDeactivation(currentUser, user);
+        rejectLastAdminRemoval(user, true);
 
         user.setActive(false);
         userRepository.save(user);
@@ -148,6 +156,20 @@ public class UserService {
     private void rejectSelfDeactivation(User currentUser, User target) {
         if (currentUser.getId().equals(target.getId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, SELF_DEACTIVATION_MESSAGE);
+        }
+    }
+
+    // Refuse (409) de retirer le dernier admin actif ; on ne verrouille que si l'opération peut retirer un admin
+    private void rejectLastAdminRemoval(User target, boolean removesAdminRole) {
+        if (!removesAdminRole) return;
+        if (!userRepository.findPermissionCodesByUserId(target.getId()).contains(ADMIN_PERMISSION)) return;
+
+        // Verrou sur tous les admins actifs, puis recomptage : une opération concurrente a pu en retirer un
+        boolean anotherAdminRemains = userRepository
+            .findActiveHoldersForUpdate(target.getTenantId(), User.Status.ACTIVE, ADMIN_PERMISSION).stream()
+            .anyMatch(admin -> !admin.getId().equals(target.getId()));
+        if (!anotherAdminRemains) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, LAST_ADMIN_MESSAGE);
         }
     }
 
