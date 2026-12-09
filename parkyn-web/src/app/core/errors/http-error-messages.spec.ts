@@ -712,3 +712,48 @@ describe('httpErrorContext for the vehicle write actions', () => {
     ]);
   });
 });
+
+const LOAD_SESSIONS_TEXT = 'Impossible de charger vos sessions.';
+
+describe('describeHttpError for the sessions actions', () => {
+  // Panne du serveur : l'écran affiche son propre message à la place du toast global
+  it.each([500, 503])(
+    'describes a %i when loading the sessions with the load text, never the API body',
+    (status: number) => {
+      const message = describeHttpError(httpError(status, 'SQL boom'), 'load-sessions');
+
+      expect(message).toBe(LOAD_SESSIONS_TEXT);
+      expect(message).not.toContain('SQL boom');
+    },
+  );
+
+  // Le 403 ne révèle pas sa cause : même texte que le 404
+  it.each([403, 404])(
+    'describes a %i when revoking one session with the single not-found-or-denied text',
+    (status: number) => {
+      const message = describeHttpError(httpError(status, 'Session not found'), 'revoke-session');
+
+      expect(message).toBe(WRITE_DENIED_TEXT);
+      expect(message).not.toContain('Session not found');
+    },
+  );
+
+  it('describes a 403 when revoking the other sessions with the single not-found-or-denied text', () => {
+    const message = describeHttpError(httpError(403, 'Forbidden by API'), 'revoke-other-sessions');
+
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Forbidden by API');
+  });
+
+  it('declares exactly 500 and 503 as handled for load-sessions', () => {
+    expect(httpErrorContext('load-sessions').get(HANDLED_STATUSES)).toEqual([500, 503]);
+  });
+
+  it('declares exactly 403 and 404 as handled for revoke-session', () => {
+    expect(httpErrorContext('revoke-session').get(HANDLED_STATUSES)).toEqual([403, 404]);
+  });
+
+  it('declares exactly 403 as handled for revoke-other-sessions', () => {
+    expect(httpErrorContext('revoke-other-sessions').get(HANDLED_STATUSES)).toEqual([403]);
+  });
+});

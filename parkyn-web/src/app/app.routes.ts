@@ -7,6 +7,7 @@ import { reservationsRoutes } from './features/reservations/reservations.routes'
 import { vehiclesRoutes } from './features/vehicles/vehicles.routes';
 import { ProfileComponent } from './features/profile/profile.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { SessionsComponent } from './features/sessions/sessions.component';
 import { NotFoundPageComponent } from './core/components/not-found-page/not-found-page.component';
 import { usersRoutes } from './features/users/users.routes';
 
@@ -18,6 +19,12 @@ export const routes: Routes = [
   {
     path: 'profile',
     component: ProfileComponent,
+    canActivate: [AuthGuard],
+  },
+  // Les sessions sont celles de l'utilisateur lui-même : aucune permission requise
+  {
+    path: 'profile/sessions',
+    component: SessionsComponent,
     canActivate: [AuthGuard],
   },
   { path: '', component: DashboardComponent, canActivate: [AuthGuard] },

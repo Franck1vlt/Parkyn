@@ -11,8 +11,10 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { authRoutes } from './auth/auth.routes';
+import { AuthGuard } from './core/guards/auth.guard';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { ProfileComponent } from './features/profile/profile.component';
+import { SessionsComponent } from './features/sessions/sessions.component';
 import { DetailsReservationComponent } from './features/reservations/components/details-reservation/details-reservation.component';
 import { NewReservationComponent } from './features/reservations/components/new-reservation/new-reservation.component';
 import { ReservationsComponent } from './features/reservations/components/reservations/reservations.component';
@@ -413,11 +415,33 @@ describe('app routes', () => {
       expect(notFoundBlock()).toBeNull();
       expect(router.url).toBe('/profile');
     });
+
+    // Les sessions sont celles de l'utilisateur lui-même : aucune permission requise
+    it('opens the sessions page for a signed-in user without any permission', async () => {
+      signInWith([], 'DRIVER');
+
+      await visit('/profile/sessions');
+
+      expect(activated).toBeInstanceOf(SessionsComponent);
+      expect(notFoundBlock()).toBeNull();
+      expect(router.url).toBe('/profile/sessions');
+      expect(requestedUrls).toContain(`${authUrl}/sessions`);
+    });
   });
 
   describe('route declarations', () => {
     const publicPaths = authRoutes.map((route) => route.path);
-    const withoutPermission = ['profile', '', '**'];
+    const withoutPermission = ['profile', 'profile/sessions', '', '**'];
+
+    // Seule l'authentification est exigée : AuthGuard, et aucune liste de permissions
+    it('guards the sessions route with AuthGuard alone and declares no permission on it', () => {
+      const route = routes.find((candidate) => candidate.path === 'profile/sessions');
+
+      expect(route, 'route profile/sessions introuvable').toBeDefined();
+      expect(route!.component).toBe(SessionsComponent);
+      expect(route!.canActivate).toContain(AuthGuard);
+      expect(route!.data?.['permissions']).toBeUndefined();
+    });
 
     // Une route protégée sans liste de permissions serait ouverte à tous les connectés
     it('declares a non-empty permission list on every protected route', () => {
@@ -467,16 +491,20 @@ describe('app routes', () => {
     );
 
     // Sans session, une route protégée mène à la connexion et non à la page 404
-    it.each(['/users', '/users/new', '/vehicles/1', '/reservations', '/profile'])(
-      'sends the visitor to the login page from the protected route %s',
-      async (url: string) => {
-        await visit(url);
+    it.each([
+      '/users',
+      '/users/new',
+      '/vehicles/1',
+      '/reservations',
+      '/profile',
+      '/profile/sessions',
+    ])('sends the visitor to the login page from the protected route %s', async (url: string) => {
+      await visit(url);
 
-        expect(router.url).toBe('/login');
-        expect(notFoundBlock()).toBeNull();
-        expect(document.body.textContent).not.toContain('Page introuvable');
-      },
-    );
+      expect(router.url).toBe('/login');
+      expect(notFoundBlock()).toBeNull();
+      expect(document.body.textContent).not.toContain('Page introuvable');
+    });
 
     // Les pages publiques restent accessibles sans session, sans redirection ni page 404
     it.each(['/login', '/register', '/verify-email', '/resend-verification'])(
