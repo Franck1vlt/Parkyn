@@ -5,6 +5,7 @@ import { environment } from '../../../../../environments/environment';
 import { provideTestApp } from '../../../../../testing/test-providers';
 import { HANDLED_STATUSES } from '../../../../core/interceptors/error-handling';
 import { Page } from '../../../../core/models/page.model';
+import { AuthService, Role } from '../../../../core/services/auth.service';
 import { ReservationResponse } from '../../../../core/services/reservations.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { VehicleResponse } from '../../../../core/services/vehicles.service';
@@ -297,4 +298,88 @@ describe('ReservationsComponent error display', () => {
     // RxJS relance une erreur non gérée dans un setTimeout(0) : on avance les timers simulés pour la déclencher
     expect(() => vi.advanceTimersByTime(0)).not.toThrow();
   });
+});
+
+describe('ReservationsComponent new reservation button by permission', () => {
+  const reservationsUrl = `${environment.apiUrl}/reservations`;
+  const vehiclesUrl = `${environment.apiUrl}/vehicles`;
+  const notificationsUrl = `${environment.apiUrl}/notifications`;
+  const authUrl = `${environment.apiUrl}/auth`;
+  const NEW_LABEL = 'Nouvelle réservation';
+  const emptyPage = { content: [], page: { number: 0, size: 10, totalElements: 0, totalPages: 0 } };
+
+  let fixture: ComponentFixture<ReservationsComponent>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    // Timers simulés : le header relance ses notifications toutes les 2 minutes
+    vi.useFakeTimers();
+    await TestBed.configureTestingModule({
+      imports: [ReservationsComponent],
+      providers: [provideTestApp()],
+    }).compileComponents();
+
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    // Le header demande ses notifications, l'écran ses réservations et ses véhicules
+    httpMock.match((r) => r.url === notificationsUrl).forEach((r) => r.flush([]));
+    httpMock
+      .match((r) => r.url === reservationsUrl || r.url === vehiclesUrl)
+      .forEach((r) => r.flush(emptyPage));
+    httpMock.verify();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  // Profil chargé par le vrai AuthService (réponse de GET /auth/me), puis écran affiché
+  function start(permissions: string[], role: Role) {
+    TestBed.inject(AuthService).currentUserDetails().subscribe();
+    httpMock.expectOne(`${authUrl}/me`).flush({
+      id: 'u1',
+      firstname: 'Jean',
+      lastname: 'Dupont',
+      email: 'jean@parkyn.app',
+      role,
+      permissions,
+    });
+    fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+  }
+
+  function newReservationButton(): Element | undefined {
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a, button')).find(
+      (element) => element.textContent?.trim() === NEW_LABEL,
+    );
+  }
+
+  // Créer pour soi (own) ou pour tous (all) donne le bouton ; lire ou annuler ne suffit pas
+  it.each<[string, string[], Role, boolean]>([
+    ['reservation:create:own alone', ['reservation:create:own'], 'DRIVER', true],
+    ['reservation:create:all alone', ['reservation:create:all'], 'DRIVER', true],
+    [
+      'every other reservation permission',
+      [
+        'reservation:read:own',
+        'reservation:read:all',
+        'reservation:update:own',
+        'reservation:update:all',
+        'reservation:cancel:own',
+        'reservation:cancel:all',
+        'reservation:return:all',
+        'reservation:handover:all',
+      ],
+      'ADMIN',
+      false,
+    ],
+    ['no permission', [], 'ADMIN', false],
+  ])(
+    'shows the new reservation button only for a profile with %s',
+    (_label, permissions, role, visible) => {
+      start(permissions, role);
+
+      expect(newReservationButton() !== undefined).toBe(visible);
+    },
+  );
 });

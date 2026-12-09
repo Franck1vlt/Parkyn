@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { environment } from '../../../../../environments/environment';
 import { HANDLED_STATUSES } from '../../../../core/interceptors/error-handling';
 import { Page } from '../../../../core/models/page.model';
+import { AuthService, Role } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { VehicleResponse } from '../../../../core/services/vehicles.service';
 import { provideTestApp } from '../../../../../testing/test-providers';
@@ -376,5 +377,73 @@ describe('VehiclesComponent error display', () => {
     answerList(null, 500);
 
     expect(fixture.componentInstance.currentPage()).toBe(0);
+  });
+});
+
+describe('VehiclesComponent add button by permission', () => {
+  const vehiclesUrl = `${environment.apiUrl}/vehicles`;
+  const notificationsUrl = `${environment.apiUrl}/notifications`;
+  const authUrl = `${environment.apiUrl}/auth`;
+  const ADD_LABEL = 'Ajouter un véhicule';
+  const emptyPage = { content: [], page: { number: 0, size: 10, totalElements: 0, totalPages: 0 } };
+
+  let fixture: ComponentFixture<VehiclesComponent>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    // Timers simulés : le header relance ses notifications toutes les 2 minutes
+    vi.useFakeTimers();
+    await TestBed.configureTestingModule({
+      imports: [VehiclesComponent],
+      providers: [provideTestApp()],
+    }).compileComponents();
+
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    // Le header demande ses notifications et l'écran sa liste : on les referme avant la vérification
+    httpMock.match((r) => r.url === notificationsUrl).forEach((r) => r.flush([]));
+    httpMock.match((r) => r.url === vehiclesUrl).forEach((r) => r.flush(emptyPage));
+    httpMock.verify();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  // Profil chargé par le vrai AuthService (réponse de GET /auth/me), puis écran affiché
+  function start(permissions: string[], role: Role) {
+    TestBed.inject(AuthService).currentUserDetails().subscribe();
+    httpMock.expectOne(`${authUrl}/me`).flush({
+      id: 'u1',
+      firstname: 'Jean',
+      lastname: 'Dupont',
+      email: 'jean@parkyn.app',
+      role,
+      permissions,
+    });
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+  }
+
+  function addButton(): Element | undefined {
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a, button')).find(
+      (element) => element.textContent?.trim() === ADD_LABEL,
+    );
+  }
+
+  // Seule vehicle:create donne le bouton d'ajout, pas les autres permissions sur les véhicules
+  it.each<[string, string[], Role, boolean]>([
+    ['vehicle:create alone', ['vehicle:create'], 'DRIVER', true],
+    [
+      'every other vehicle permission',
+      ['vehicle:read', 'vehicle:update', 'vehicle:delete', 'vehicle:status:update'],
+      'ADMIN',
+      false,
+    ],
+    ['no permission', [], 'ADMIN', false],
+  ])('shows the add button only for a profile with %s', (_label, permissions, role, visible) => {
+    start(permissions, role);
+
+    expect(addButton() !== undefined).toBe(visible);
   });
 });

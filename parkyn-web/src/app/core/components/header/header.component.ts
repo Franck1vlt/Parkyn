@@ -37,6 +37,11 @@ export class HeaderComponent implements OnInit {
     return this.auth.currentUser;
   }
 
+  // Vrai si le profil a au moins une de ces permissions (sert à afficher les liens)
+  can(...permissions: string[]): boolean {
+    return this.auth.hasPermission(...permissions);
+  }
+
   get initials(): string {
     const user = this.auth.currentUser;
     if (!user) return '';

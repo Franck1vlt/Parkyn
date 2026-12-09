@@ -83,6 +83,7 @@ describe('DashboardComponent error display', () => {
       lastname: 'Lovelace',
       email: 'ada@example.com',
       role,
+      permissions: [],
     };
     vi.spyOn(AuthService.prototype, 'currentUser', 'get').mockReturnValue(user);
   }

@@ -54,25 +54,31 @@
               class="rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
               >Dashboard</a
             >
-            <a
-              routerLink="/reservations"
-              routerLinkActive="bg-gray-950/50 text-white"
-              class="rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
-            >
-              Réservations
-            </a>
-            <a
-              routerLink="/vehicles"
-              routerLinkActive="bg-gray-950/50 text-white"
-              class="rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
-              >Véhicules</a
-            >
-            <a
-              routerLink="/users"
-              routerLinkActive="bg-gray-950/50 text-white"
-              class="rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
-              >Utilisateurs</a
-            >
+            @if (can('reservation:read:all', 'reservation:read:own')) {
+              <a
+                routerLink="/reservations"
+                routerLinkActive="bg-gray-950/50 text-white"
+                class="rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
+              >
+                Réservations
+              </a>
+            }
+            @if (can('vehicle:read')) {
+              <a
+                routerLink="/vehicles"
+                routerLinkActive="bg-gray-950/50 text-white"
+                class="rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
+                >Véhicules</a
+              >
+            }
+            @if (can('user:read:all')) {
+              <a
+                routerLink="/users"
+                routerLinkActive="bg-gray-950/50 text-white"
+                class="rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
+                >Utilisateurs</a
+              >
+            }
           </div>
         </div>
       </div>
@@ -208,27 +214,33 @@
         class="block rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
         >Dashboard</a
       >
-      <a
-        routerLink="/reservations"
-        routerLinkActive="bg-gray-950/50 text-white"
-        (click)="isMenuOpen = false"
-        class="block rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
-        >Réservations</a
-      >
-      <a
-        routerLink="/vehicles"
-        routerLinkActive="bg-gray-950/50 text-white"
-        (click)="isMenuOpen = false"
-        class="block rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
-        >Véhicules</a
-      >
-      <a
-        routerLink="/users"
-        routerLinkActive="bg-gray-950/50 text-white"
-        (click)="isMenuOpen = false"
-        class="block rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
-        >Utilisateurs</a
-      >
+      @if (can('reservation:read:all', 'reservation:read:own')) {
+        <a
+          routerLink="/reservations"
+          routerLinkActive="bg-gray-950/50 text-white"
+          (click)="isMenuOpen = false"
+          class="block rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
+          >Réservations</a
+        >
+      }
+      @if (can('vehicle:read')) {
+        <a
+          routerLink="/vehicles"
+          routerLinkActive="bg-gray-950/50 text-white"
+          (click)="isMenuOpen = false"
+          class="block rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
+          >Véhicules</a
+        >
+      }
+      @if (can('user:read:all')) {
+        <a
+          routerLink="/users"
+          routerLinkActive="bg-gray-950/50 text-white"
+          (click)="isMenuOpen = false"
+          class="block rounded-md px-3 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"
+          >Utilisateurs</a
+        >
+      }
     </div>
   </div>
 </nav>

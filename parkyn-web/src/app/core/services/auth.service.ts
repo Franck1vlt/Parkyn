@@ -26,6 +26,7 @@ export interface CurrentUser {
   lastname: string;
   email: string;
   role: Role;
+  permissions: string[];
 }
 
 export interface LoginResponse {
@@ -167,6 +168,12 @@ export class AuthService {
   hasRole(...roles: Role[]): boolean {
     const role = this.getRole();
     return role !== null && roles.includes(role);
+  }
+
+  // Vrai si au moins une des permissions demandées figure dans le profil (correspondance exacte)
+  hasPermission(...permissions: string[]): boolean {
+    const owned = this.currentUserSubject.value?.permissions ?? [];
+    return permissions.some((permission) => owned.includes(permission));
   }
 
   getEmail(): string | null {
