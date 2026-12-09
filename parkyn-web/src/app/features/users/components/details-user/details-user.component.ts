@@ -7,6 +7,7 @@ import {
   httpErrorContext,
   isHandledHttpError,
 } from '../../../../core/errors/http-error-messages';
+import { ModalDialogDirective } from '../../../../core/directives/modal-dialog.directive';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { UserResponse, UsersService } from '../../../../core/services/users.service';
@@ -17,7 +18,14 @@ import { Role } from '../../../../core/services/auth.service';
 @Component({
   selector: 'app-details-user',
   standalone: true,
-  imports: [HeaderComponent, NotFoundComponent, ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [
+    HeaderComponent,
+    NotFoundComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    DatePipe,
+    ModalDialogDirective,
+  ],
   templateUrl: './details-user.component.html',
   styleUrl: './details-user.component.css',
 })

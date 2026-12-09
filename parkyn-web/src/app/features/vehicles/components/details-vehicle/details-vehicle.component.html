@@ -230,8 +230,16 @@
   <!-- Modal de modification -->
   @if (showUpdateModal()) {
     <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
-        <h3 class="text-lg font-semibold text-gray-800 mb-2">Modifier le véhicule</h3>
+      <div
+        appModalDialog
+        aria-labelledby="update-vehicle-title"
+        [modalBusy]="isSubmitting()"
+        (modalClose)="showUpdateModal.set(false)"
+        class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl"
+      >
+        <h3 id="update-vehicle-title" class="text-lg font-semibold text-gray-800 mb-2">
+          Modifier le véhicule
+        </h3>
         <p class="text-gray-500 text-sm mb-6">Êtes-vous sûr de vouloir modifier ce véhicule ?</p>
         <form [formGroup]="vehicleUpdateForm" (ngSubmit)="onSubmit()">
           @if (alertMessages().length) {
@@ -248,8 +256,12 @@
           <div class="grid grid-cols-2 gap-4 mb-6">
             <div>
               @let brandErrors = fieldErrors('brand');
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">Marque</label>
+              <label for="update-brand" class="block mb-1.5 text-sm font-medium text-gray-700"
+                >Marque</label
+              >
               <input
+                id="update-brand"
+                data-autofocus
                 type="text"
                 formControlName="brand"
                 [attr.aria-invalid]="brandErrors.length > 0"
@@ -260,8 +272,11 @@
             </div>
             <div>
               @let modelErrors = fieldErrors('model');
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">Modèle</label>
+              <label for="update-model" class="block mb-1.5 text-sm font-medium text-gray-700"
+                >Modèle</label
+              >
               <input
+                id="update-model"
                 type="text"
                 formControlName="model"
                 [attr.aria-invalid]="modelErrors.length > 0"
@@ -272,8 +287,11 @@
             </div>
             <div>
               @let plateNumberErrors = fieldErrors('plateNumber');
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">Immatriculation</label>
+              <label for="update-plate" class="block mb-1.5 text-sm font-medium text-gray-700"
+                >Immatriculation</label
+              >
               <input
+                id="update-plate"
                 type="text"
                 formControlName="plateNumber"
                 [attr.aria-invalid]="plateNumberErrors.length > 0"
@@ -284,8 +302,11 @@
             </div>
             <div>
               @let yearErrors = fieldErrors('year');
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">Année</label>
+              <label for="update-year" class="block mb-1.5 text-sm font-medium text-gray-700"
+                >Année</label
+              >
               <input
+                id="update-year"
                 type="number"
                 formControlName="year"
                 [attr.aria-invalid]="yearErrors.length > 0"
@@ -296,8 +317,11 @@
             </div>
             <div>
               @let mileageKMErrors = fieldErrors('mileageKM');
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">Kilométrage</label>
+              <label for="update-mileage" class="block mb-1.5 text-sm font-medium text-gray-700"
+                >Kilométrage</label
+              >
               <input
+                id="update-mileage"
                 type="number"
                 formControlName="mileageKM"
                 [attr.aria-invalid]="mileageKMErrors.length > 0"
@@ -307,13 +331,23 @@
               <app-inline-error [id]="'mileageKM-error'" [messages]="mileageKMErrors" />
             </div>
             <div>
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">Etat du véhicule</label>
-              <app-condition-select (conditionChange)="onConditionChange($event)" />
+              <label for="update-condition" class="block mb-1.5 text-sm font-medium text-gray-700"
+                >Etat du véhicule</label
+              >
+              <app-condition-select
+                inputId="update-condition"
+                (conditionChange)="onConditionChange($event)"
+              />
             </div>
             <div>
               @let commissionedAtErrors = fieldErrors('commissionedAt');
-              <label class="block mb-1.5 text-sm font-medium text-gray-700">Mise en service</label>
+              <label
+                for="update-commissioned-at"
+                class="block mb-1.5 text-sm font-medium text-gray-700"
+                >Mise en service</label
+              >
               <input
+                id="update-commissioned-at"
                 type="date"
                 formControlName="commissionedAt"
                 [attr.aria-invalid]="commissionedAtErrors.length > 0"
@@ -350,12 +384,21 @@
   <!-- Modal de suppression -->
   @if (showDeleteModal()) {
     <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
-        <h3 class="text-lg font-semibold text-gray-800 mb-2">Supprimer le véhicule</h3>
+      <div
+        appModalDialog
+        aria-labelledby="delete-vehicle-title"
+        [modalBusy]="isSubmitting()"
+        (modalClose)="showDeleteModal.set(false)"
+        class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl"
+      >
+        <h3 id="delete-vehicle-title" class="text-lg font-semibold text-gray-800 mb-2">
+          Supprimer le véhicule
+        </h3>
         <p class="text-gray-500 text-sm mb-6">Êtes-vous sûr de vouloir supprimer ce véhicule ?</p>
         <div class="flex justify-end gap-3">
           <button
             type="button"
+            data-autofocus
             (click)="showDeleteModal.set(false)"
             class="px-4 py-2 rounded-xl text-sm font-medium text-gray-700 border hover:bg-gray-50"
           >
