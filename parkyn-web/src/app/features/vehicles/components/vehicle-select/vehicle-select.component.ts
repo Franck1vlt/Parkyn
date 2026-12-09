@@ -9,6 +9,11 @@ import {
 } from '../../../../core/errors/http-error-messages';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
+  createListboxId,
+  nextActiveIndex,
+  optionId,
+} from '../../../../core/utils/listbox-navigation';
+import {
   catchError,
   debounceTime,
   distinctUntilChanged,
@@ -36,6 +41,10 @@ export class VehicleSelectComponent implements OnInit, OnDestroy {
   filteredVehicles = signal<VehicleResponse[]>([]);
   isLoading = signal(false);
   hasSearchError = signal(false);
+  hasNoResult = signal(false);
+  // Index de l'option active au clavier (-1 = aucune)
+  activeIndex = signal(-1);
+  readonly listboxId = createListboxId('vehicle');
 
   @Output() vehicleChange = new EventEmitter<string>();
   @Output() vehicleSelected = new EventEmitter<VehicleResponse>();
@@ -54,6 +63,7 @@ export class VehicleSelectComponent implements OnInit, OnDestroy {
         tap(() => {
           this.isLoading.set(true);
           this.hasSearchError.set(false);
+          this.hasNoResult.set(false);
         }),
         switchMap((query) =>
           this.vehiclesService
@@ -65,6 +75,8 @@ export class VehicleSelectComponent implements OnInit, OnDestroy {
       )
       .subscribe((page) => {
         this.filteredVehicles.set(page.content);
+        this.activeIndex.set(-1);
+        this.hasNoResult.set(page.content.length === 0);
         this.isLoading.set(false);
       });
   }
@@ -79,6 +91,7 @@ export class VehicleSelectComponent implements OnInit, OnDestroy {
     this.isLoading.set(false);
     this.hasSearchError.set(true);
     this.filteredVehicles.set([]);
+    this.activeIndex.set(-1);
     if (error instanceof HttpErrorResponse && isHandledHttpError(error, 'search-vehicles')) {
       this.toastService.show(describeHttpError(error, 'search-vehicles'));
     }
@@ -87,6 +100,9 @@ export class VehicleSelectComponent implements OnInit, OnDestroy {
 
   onSearch(event: Event) {
     const query = (event.target as HTMLInputElement).value;
+    // À chaque frappe, on oublie le message « aucun résultat » et l'option active de la liste précédente
+    this.hasNoResult.set(false);
+    this.activeIndex.set(-1);
     this.searchSubject.next(query);
   }
 
@@ -94,6 +110,38 @@ export class VehicleSelectComponent implements OnInit, OnDestroy {
     this.vehicleChange.emit(vehicle.id);
     this.vehicleSelected.emit(vehicle);
     this.selectedVehicleName = `${vehicle.brand} ${vehicle.model} (${vehicle.plateNumber})`;
+    this.closeList();
+  }
+
+  optionIdAt(index: number): string {
+    return optionId(this.listboxId, index);
+  }
+
+  onKeydown(event: KeyboardEvent) {
+    // Pendant une recherche, la liste affichée est périmée : flèches et Entrée sont ignorées
+    if (this.isLoading() && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) {
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.activeIndex.set(
+        nextActiveIndex(event.key, this.activeIndex(), this.filteredVehicles().length),
+      );
+    } else if (event.key === 'Enter') {
+      const active = this.filteredVehicles()[this.activeIndex()];
+      // Entrée ne sélectionne rien tant qu'aucune option n'est active
+      if (active) {
+        event.preventDefault();
+        this.onSelect(active);
+      }
+    } else if (event.key === 'Escape') {
+      this.closeList();
+    }
+  }
+
+  private closeList() {
     this.filteredVehicles.set([]);
+    this.activeIndex.set(-1);
+    this.hasNoResult.set(false);
   }
 }

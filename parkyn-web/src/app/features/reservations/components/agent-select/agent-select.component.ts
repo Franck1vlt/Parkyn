@@ -20,6 +20,11 @@ import {
   isHandledHttpError,
 } from '../../../../core/errors/http-error-messages';
 import { ToastService } from '../../../../core/services/toast.service';
+import {
+  createListboxId,
+  nextActiveIndex,
+  optionId,
+} from '../../../../core/utils/listbox-navigation';
 
 @Component({
   selector: 'app-agent-select',
@@ -36,6 +41,10 @@ export class AgentSelectComponent implements OnInit, OnDestroy {
   filteredAgents = signal<UserResponse[]>([]);
   isLoading = signal(false);
   hasSearchError = signal(false);
+  hasNoResult = signal(false);
+  // Index de l'option active au clavier (-1 = aucune)
+  activeIndex = signal(-1);
+  readonly listboxId = createListboxId('agent');
 
   @Output() agentChange = new EventEmitter<string>();
   @Output() agentSelected = new EventEmitter<UserResponse>();
@@ -54,6 +63,7 @@ export class AgentSelectComponent implements OnInit, OnDestroy {
         tap(() => {
           this.isLoading.set(true);
           this.hasSearchError.set(false);
+          this.hasNoResult.set(false);
         }),
         switchMap((query) =>
           this.usersService
@@ -65,6 +75,8 @@ export class AgentSelectComponent implements OnInit, OnDestroy {
       )
       .subscribe((page) => {
         this.filteredAgents.set(page.content);
+        this.activeIndex.set(-1);
+        this.hasNoResult.set(page.content.length === 0);
         this.isLoading.set(false);
       });
   }
@@ -79,6 +91,7 @@ export class AgentSelectComponent implements OnInit, OnDestroy {
     this.isLoading.set(false);
     this.hasSearchError.set(true);
     this.filteredAgents.set([]);
+    this.activeIndex.set(-1);
     if (error instanceof HttpErrorResponse && isHandledHttpError(error, 'search-agents')) {
       this.toastService.show(describeHttpError(error, 'search-agents'));
     }
@@ -87,6 +100,9 @@ export class AgentSelectComponent implements OnInit, OnDestroy {
 
   onSearch(event: Event) {
     const query = (event.target as HTMLInputElement).value;
+    // À chaque frappe, on oublie le message « aucun résultat » et l'option active de la liste précédente
+    this.hasNoResult.set(false);
+    this.activeIndex.set(-1);
     this.searchSubject.next(query);
   }
 
@@ -94,6 +110,38 @@ export class AgentSelectComponent implements OnInit, OnDestroy {
     this.agentChange.emit(agent.id);
     this.agentSelected.emit(agent);
     this.selectedAgentName = `${agent.firstname} ${agent.lastname}`;
+    this.closeList();
+  }
+
+  optionIdAt(index: number): string {
+    return optionId(this.listboxId, index);
+  }
+
+  onKeydown(event: KeyboardEvent) {
+    // Pendant une recherche, la liste affichée est périmée : flèches et Entrée sont ignorées
+    if (this.isLoading() && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) {
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.activeIndex.set(
+        nextActiveIndex(event.key, this.activeIndex(), this.filteredAgents().length),
+      );
+    } else if (event.key === 'Enter') {
+      const active = this.filteredAgents()[this.activeIndex()];
+      // Entrée ne sélectionne rien tant qu'aucune option n'est active
+      if (active) {
+        event.preventDefault();
+        this.onSelect(active);
+      }
+    } else if (event.key === 'Escape') {
+      this.closeList();
+    }
+  }
+
+  private closeList() {
     this.filteredAgents.set([]);
+    this.activeIndex.set(-1);
+    this.hasNoResult.set(false);
   }
 }
