@@ -13,6 +13,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { HeaderComponent } from '../../../../core/components/header/header.component';
 import { InlineErrorComponent } from '../../../../core/components/inline-error/inline-error.component';
+import { ModalDialogDirective } from '../../../../core/directives/modal-dialog.directive';
 import { NotFoundComponent } from '../../../../core/components/not-found/not-found.component';
 import {
   describeHttpError,
@@ -70,6 +71,7 @@ function damageDetailsRequired(form: AbstractControl): ValidationErrors | null {
     ReactiveFormsModule,
     ConditionSelectComponent,
     InlineErrorComponent,
+    ModalDialogDirective,
   ],
   templateUrl: './details-reservation.component.html',
   styleUrl: './details-reservation.component.css',

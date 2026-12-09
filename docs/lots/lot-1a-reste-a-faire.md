@@ -19,7 +19,7 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - [ ] B8 E2 : séparer tests unitaires et d'intégration (Surefire / Failsafe) et job backend de la CI
 - [ ] B9 Un utilisateur ne peut pas se désactiver lui-même (`DELETE /users/{id}` et `PATCH` avec `active: false` sur son propre id) : refus en `409`
 - [ ] B10 Le dernier administrateur actif d'un tenant ne peut ni être désactivé ni perdre son rôle ADMIN : refus en `409`, même corps pour tous les refus. Décision par permissions et `user_roles`, jamais par l'enum `User.Role` (invariant 2)
-- [ ] B11 Décidé par Franck : `UserUpdateRequest.password` validé à 12 caractères minimum et 20 maximum quand le champ est présent. À confirmer avec Franck avant de toucher l'inscription (12 à 128) et `POST /users` : même règle sur les trois entrées pour rester cohérent (question ouverte, voir Q-S6)
+- [ ] B11 Décidé par Franck (révisé le 2026-12-09) : mot de passe de 12 caractères minimum et 128 maximum partout, sur les TROIS entrées : inscription publique (déjà 12 à 128, inchangée), `POST /users` et `UserUpdateRequest.password` (quand le champ est présent) ; règle uniforme, mêmes messages. La limite de 20 caractères envisagée plus tôt est ABANDONNÉE. Mettre à jour les tests concernés
 
 ## Frontend
 
@@ -41,6 +41,17 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - Remise des clés : champ kilométrage libre ; `status` des réservations utilisé seulement pour choisir les actions (pas de badge)
 - Protéger côté backend (voir B9 à B11) pour que ces cas n'arrivent pas
 
+## Décisions de Franck (F4, 2026-12-09)
+
+- Q1 : un 403 de création de véhicule ou d'utilisateur (sans identifiant) utilise une seconde constante « Création impossible : accès refusé. » ; create-reservation garde le texte général des actions (WRITE_DENIED)
+- Q3 : les 403 de chargement de liste et de recherche gardent « Vous n'avez pas accès à… » (une seule cause possible, aucun identifiant)
+- Q4 : le repli de l'intercepteur pour un 403 ou un 404 non géré par un écran affiche UN texte commun (le texte général des actions)
+- Q-S7 : option 1 (redirection après un 404 seulement) ; Q-S8 : option b (rechargement des notifications arrêté après un 403) ; Q-P9 : toast du header seulement à la première panne
+
+## Constat F4 (2026-12-09)
+
+- Modale « Modifier » d'un utilisateur : elle lève « Cannot find control with name: 'password' » à l'ouverture (champs absents du formulaire). Laissée telle quelle (décision D2-5) : elle n'a donc ni attributs de dialogue ni test d'accessibilité. À réparer avec Q-S4
+
 ## Rappels backend (décision de Franck sur Q-S5)
 
 - Rappel B4 : email déjà pris sur `updateUserById` → `409`. Plaque en doublon : toujours hors besoin pour l'instant (décision antérieure de Franck)
@@ -53,14 +64,14 @@ Sécurité (rien n'est décidé sans lui ; les tâches concernées sont sautées
 - [x] Q-S4 Modale « Modifier » d'un utilisateur : les champs `password` / `confirmPassword` du template n'existent pas dans le formulaire (modale probablement cassée) et le rôle est un champ texte libre. Retirer les deux champs mot de passe et passer le rôle en sélecteur ? (touche aux rôles : invariant 2). Bloque la réparation de cette modale
 - [x] Q-S5 Points backend repérés (à décider, hors D2) : email modifiable sans contrôle d'unicité (500 probable, voir B4), un admin peut se désactiver lui-même et rien ne protège le dernier admin, `UserUpdateRequest.password` sans validation, plaque en doublon (500)
 
-- [ ] Q-S6 Mot de passe : la limite haute de 20 caractères s'applique-t-elle aussi à l'inscription publique (aujourd'hui 12 à 128) et à `POST /users` ? Un plafond bas refuse les phrases de passe ; les comptes existants dont le mot de passe dépasse 20 caractères ne seraient pas touchés à la connexion
+- [x] Q-S6 Mot de passe : la limite haute de 20 caractères s'applique-t-elle aussi à l'inscription publique (aujourd'hui 12 à 128) et à `POST /users` ? Un plafond bas refuse les phrases de passe ; les comptes existants dont le mot de passe dépasse 20 caractères ne seraient pas touchés à la connexion → décidé : oui, uniformiser (voir B11)
 
-- [ ] Q-S7 Après un 404 d'une action (véhicule, utilisateur), le front redirige vers la liste ; après un 403 il laisse la page. Cet écart permet de distinguer les deux cas (le texte du toast est le même). Redirection aussi sur 403, ou on assume l'écart ? (appliqué par défaut : écart assumé, à trancher)
+- [x] Q-S7 Après un 404 d'une action (véhicule, utilisateur), le front redirige vers la liste ; après un 403 il laisse la page. Cet écart permet de distinguer les deux cas (le texte du toast est le même). Redirection aussi sur 403, ou on assume l'écart ? (appliqué par défaut : écart assumé, à trancher) → décidé : option 1, on garde (redirection après 404 seulement)
 
-- [ ] Q-S8 Notifications du header : après un 403 sur `GET /notifications`, arrêter le rechargement toutes les 2 minutes pour la session (toast « Accès refusé » une seule fois, rouvrir le menu retente), ou continuer à relancer ? Pas fait tant que non tranché (reco : arrêter)
+- [x] Q-S8 Notifications du header : après un 403 sur `GET /notifications`, arrêter le rechargement toutes les 2 minutes pour la session (toast « Accès refusé » une seule fois, rouvrir le menu retente), ou continuer à relancer ? Pas fait tant que non tranché (reco : arrêter) → décidé : option b, arrêter le rechargement après un 403 jusqu'à la réouverture du menu ou au rechargement de la page (F4, cycle header)
 
 Produit :
-- [ ] Q-P9 Header en panne (API coupée) : toast global à chaque relance (règle validée, appliquée par défaut, un toast fusionné « ×N » toutes les 2 minutes) ou toast seulement à la première panne puis silence jusqu'au retour de l'API (demande un nouveau mécanisme dans l'intercepteur) ? (reco du planner : seulement la première panne)
+- [x] Q-P9 Header en panne (API coupée) : toast global à chaque relance (règle validée, appliquée par défaut, un toast fusionné « ×N » toutes les 2 minutes) ou toast seulement à la première panne puis silence jusqu'au retour de l'API (demande un nouveau mécanisme dans l'intercepteur) ? (reco du planner : seulement la première panne) → décidé : seulement à la première panne (F4)
 - [x] Q-P3 Bouton « Annuler » une réservation (le 409 de remise y renvoie) : l'ajouter dans D2-5 ? (reco : oui). Pas fait tant que non tranché
 - [x] Q-P1 Remise des clés : champ kilométrage libre, message en ligne si inférieur au kilométrage du véhicule (appliqué par défaut)
 - [x] Q-P8 Libellés des 6 statuts de réservation : le champ `status` n'est utilisé que pour choisir les actions affichées, aucun badge de statut n'est ajouté (l'affichage du statut reste hors lot 1a)

@@ -28,6 +28,7 @@ import {
 } from '../../../../core/errors/validation-errors';
 import { ToastService } from '../../../../core/services/toast.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ModalDialogDirective } from '../../../../core/directives/modal-dialog.directive';
 import { ConditionSelectComponent } from '../../../reservations/components/condition-select/condition-select.component';
 
 // Champs du formulaire qui ont leur zone d'erreur ; toute autre clé va dans l'alerte du haut
@@ -52,6 +53,7 @@ const SERVER_FIELDS: readonly string[] = [
     ReactiveFormsModule,
     ConditionSelectComponent,
     InlineErrorComponent,
+    ModalDialogDirective,
   ],
   templateUrl: './details-vehicle.component.html',
   styleUrl: './details-vehicle.component.css',
