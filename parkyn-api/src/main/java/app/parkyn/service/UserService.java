@@ -17,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import app.parkyn.exception.NotFoundMessages;
 import app.parkyn.repository.UserRepository;
 import app.parkyn.security.authorization.AccessDecision;
 import app.parkyn.security.authorization.UserAccessPolicy;
@@ -87,7 +88,7 @@ public class UserService {
     @Transactional
     public UserResponse getUserById(User currentUser, UUID id) {
         User target = userRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.USER));
 
         enforce(userAccessPolicy.decide(currentUser, UserAction.READ, target));
 
@@ -163,14 +164,14 @@ public class UserService {
     public UserResponse reactivateUserById(User currentUser, UUID id) {
         User user = userRepository.findById(id)
             .filter(v -> v.getStatus() == User.Status.DISABLED)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatusCode.valueOf(404), "Inactive user not found"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatusCode.valueOf(404), NotFoundMessages.USER));
         enforce(userAccessPolicy.decide(currentUser, UserAction.REACTIVATE, user));
         user.setActive(true);
         return UserResponse.from(userRepository.save(user));
     }
 
     private User findActiveUser(UUID id){
-        return userRepository.findById(id).filter(v -> v.getStatus() == User.Status.ACTIVE).orElseThrow(() -> new ResponseStatusException(HttpStatusCode.valueOf(404), "User not found"));
+        return userRepository.findById(id).filter(v -> v.getStatus() == User.Status.ACTIVE).orElseThrow(() -> new ResponseStatusException(HttpStatusCode.valueOf(404), NotFoundMessages.USER));
     }
 
     // Refuse (409) un email déjà pris dans n'importe quel tenant ; sans effet si l'email ne change pas
@@ -221,7 +222,7 @@ public class UserService {
         switch (decision) {
             case AccessDecision.Granted g -> { }
             case AccessDecision.Denied d -> throw new ResponseStatusException(HttpStatus.FORBIDDEN, d.reason());
-            case AccessDecision.NotFound n -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable");
+            case AccessDecision.NotFound n -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.USER);
         }
     }
 }

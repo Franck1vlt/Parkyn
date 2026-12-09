@@ -19,6 +19,7 @@ import app.parkyn.dto.ReservationRequest;
 import app.parkyn.dto.ReservationResponse;
 import app.parkyn.dto.ReservationUpdateRequest;
 import app.parkyn.dto.ReturnVehicleRequest;
+import app.parkyn.exception.NotFoundMessages;
 import app.parkyn.model.Notification.NotificationType;
 import app.parkyn.model.Reservation;
 import app.parkyn.model.User;
@@ -147,7 +148,7 @@ public class ReservationService {
     // (sinon une modification lue avant une annulation l'écraserait). Puis contrôle de la portée.
     private Reservation lockInScope(User currentUser, UUID id, ReservationScope.Action action) {
         reservationRepository.findByIdForUpdate(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation not found"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
         return findInScope(currentUser, id, action);
     }
 
@@ -155,7 +156,7 @@ public class ReservationService {
     private Reservation findInScope(User currentUser, UUID id, ReservationScope.Action action) {
         Specification<Reservation> byId = (root, query, cb) -> cb.equal(root.get("id"), id);
         return reservationRepository.findOne(byId.and(reservationScope.allowedFor(currentUser, action)))
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation not found"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
     }
 
     // Décision R3 : le DRIVER (portée own) modifie sa réservation avant son début seulement ;
@@ -236,7 +237,7 @@ public class ReservationService {
     @Transactional
     public ReservationResponse handOver(User currentUser, UUID id, HandoverRequest request) {
         Reservation reservation = reservationRepository.findByIdForUpdate(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation not found"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
         requireOpen(reservation);
         if (reservation.isHandedOver()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Véhicule déjà remis");
@@ -338,7 +339,7 @@ public class ReservationService {
 
     private Reservation findReservationOrThrow(UUID id) {
         return reservationRepository.findByIdForUpdate(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation not found"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
     }
 
     // Filet de sécurité : si une écriture contourne le verrou, la contrainte reservations_no_overlap (V14)

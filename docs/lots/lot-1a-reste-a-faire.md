@@ -13,7 +13,7 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - [ ] B2 Timing d'un compte non actif : contrôler le statut après la vérification du mot de passe (post-checks de `DaoAuthenticationProvider`), pour que compte désactivé ou en attente répondent comme un mauvais mot de passe (même `401`, même durée approximative)
 - [ ] B3 Mot de passe de 12 caractères minimum sur `POST /users` (comme l'inscription publique)
 - [x] B4 `updateUserById` : email déjà pris (`existsByEmailInAnyTenant`) → `409` au lieu de `500`. Fait le 2026-12-09 : message « Cette adresse email est déjà utilisée », unicité globale (tous tenants, compte désactivé inclus), même `409` pour une course sur `users_email_key` ou `idx_users_email_lower` ; `UserUpdateRequest.email` en `@Email @Size(min = 1)` (vide, blanc, invalide : `400`) ; contrôle après B9 et B10, avant toute modification ; pas de migration ; règle (b) par tenant plus tard en expand-and-contract
-- [ ] B5 Décidé par Franck (P2, option 2) : un id mal formé (non UUID) sur les endpoints à `{id}` (véhicules, utilisateurs, réservations, notifications, sessions…) répond `404` avec le même corps que pour un id inexistant (aujourd'hui Spring répond `400` par défaut : pas de handler `MethodArgumentTypeMismatchException` dans `GlobalExceptionHandler`). Tests : un id non UUID donne `404` identique à un id inconnu ; ligne dans `AuthorizationMatrixTest` si utile
+- [x] B5 Décidé par Franck (P2, option 2) : un id mal formé (non UUID) sur les endpoints à `{id}` répond `404` avec le même corps que pour un id inexistant. Fait le 2026-12-09 : 15 endpoints (1 session, 1 notification, 5 réservations, 4 utilisateurs, 4 véhicules) ; même statut, même `text/plain` et même corps qu'un UUID inconnu ; query params mal formés toujours en `400` (corps vide) ; `401` sans token ; id mal formé : `404` avant `403` (accepté) ; id blanc : `400`. Messages d'id inconnu unifiés par ressource (`exception/NotFoundMessages`) : `PATCH` / `DELETE /users/{id}` et `PATCH /users/{id}/reactivate` passent de « User not found » / « Inactive user not found » à « Utilisateur introuvable » (corps visible modifié). Handlers `MethodArgumentTypeMismatchException` (seulement `@PathVariable`) et `MissingPathVariableException` dans `GlobalExceptionHandler`. Pas de migration
 - [x] B6 Fermé : Franck a choisi la correction côté front (F8, option a). Aucun changement backend, `CsrfTest` inchangé
 - [ ] B7 EN DERNIER, après accord explicite de Franck : Contract Flyway (supprimer `users.is_active`, `refresh_tokens`, `DEFAULT` temporaires de `users.status` et `tenant_id`, ancien `UNIQUE` sensible à la casse sur `users.email`, valeur `RESERVED`, DTO de réservation `conditionBefore` / `mileageStart` / `agentId`). Une migration par étape. À faire seulement après F2 (le front ne les envoie plus)
 - [ ] B8 E2 : séparer tests unitaires et d'intégration (Surefire / Failsafe) et job backend de la CI
@@ -57,6 +57,8 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 ## Rappels backend (décision de Franck sur Q-S5)
 
 - Rappel B4 (fait le 2026-12-09) : email déjà pris sur `updateUserById` → `409`. Plaque en doublon : toujours hors besoin pour l'instant (décision antérieure de Franck)
+- Rappel B5 (fait le 2026-12-09) : un futur contrôleur avec une variable `{id}` doit être ajouté à la table `NOT_FOUND_MESSAGE_BY_CONTROLLER` de `GlobalExceptionHandler`, sinon un id mal formé y répond `400`
+- Rappel B5 (information pour la session front, rien modifié côté front) : les textes « User not found » et « Vehicle not found » des mocks de `http-error-messages.spec.ts` ne sont plus ceux de l'API
 
 ## Questions en attente de Franck (D2-5)
 
@@ -80,6 +82,7 @@ Produit :
 
 ## Hors lot 1a (noté)
 
+- Messages d'id du corps de requête non unifiés (relevé en B5, hors périmètre) : « Véhicule introuvable » dans `ReservationService`, « Driver not found » dans `DriverAssignmentService`
 - Affichage du `status` des réservations (une annulée apparaît « en cours »)
 - Recherche de véhicules à réserver par plage `from` / `to` en UTC ; avertissement quand un véhicule passe en maintenance
 - Profil : `PATCH /me` et `POST /me/password` avec révocation des autres sessions

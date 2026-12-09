@@ -1,5 +1,6 @@
 package app.parkyn.exception;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -15,16 +16,34 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import app.parkyn.controller.AuthController;
+import app.parkyn.controller.NotificationController;
+import app.parkyn.controller.ReservationController;
+import app.parkyn.controller.UserController;
+import app.parkyn.controller.VehicleController;
 import app.parkyn.dto.ValidationErrorResponse;
+import jakarta.servlet.http.HttpServletResponse;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    // Ressource portée par chaque contrôleur à variable de chemin {id}
+    private static final Map<Class<?>, String> NOT_FOUND_MESSAGE_BY_CONTROLLER = Map.of(
+        UserController.class, NotFoundMessages.USER,
+        VehicleController.class, NotFoundMessages.VEHICLE,
+        ReservationController.class, NotFoundMessages.RESERVATION,
+        NotificationController.class, NotFoundMessages.NOTIFICATION,
+        AuthController.class, NotFoundMessages.SESSION);
 
     /**
     * Mauvais crendentials (email ou mot de passe incorrect)
@@ -74,6 +93,50 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest()
             .contentType(MediaType.APPLICATION_JSON)
             .body(new ValidationErrorResponse(errors));
+    }
+
+    /**
+    * Id de chemin qui n'est pas un UUID : même 404 qu'un UUID inconnu, pour ne rien révéler.
+    * Un query param mal formé garde le 400 par défaut de Spring.
+    * @return - 404 Not Found (texte), ou 400 sans corps
+    */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<String> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex, HandlerMethod handler, HttpServletResponse response) throws IOException {
+        if (ex.getParameter().hasParameterAnnotation(PathVariable.class)) {
+            String message = notFoundMessageFor(handler);
+            if (message != null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(message);
+            }
+        }
+        return badRequestLikeSpring(response);
+    }
+
+    /**
+    * Id de chemin blanc (« %20 ») : Spring le convertit en null puis lève cette exception ; même 404 qu'un UUID inconnu.
+    * @return - 404 Not Found (texte), ou 400 sans corps
+    */
+    @ExceptionHandler(MissingPathVariableException.class)
+    public ResponseEntity<String> handleMissingPathVariable(
+            MissingPathVariableException ex, HandlerMethod handler, HttpServletResponse response) throws IOException {
+        if (ex.isMissingAfterConversion()) {
+            String message = notFoundMessageFor(handler);
+            if (message != null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(message);
+            }
+        }
+        return badRequestLikeSpring(response);
+    }
+
+    // Message 404 de la ressource du contrôleur ; null si le contrôleur n'est pas dans la correspondance
+    private String notFoundMessageFor(HandlerMethod handler) {
+        return handler == null ? null : NOT_FOUND_MESSAGE_BY_CONTROLLER.get(handler.getBeanType());
+    }
+
+    // Même réponse que le traitement par défaut de Spring (sendError 400) ; null : la réponse est déjà écrite
+    private ResponseEntity<String> badRequestLikeSpring(HttpServletResponse response) throws IOException {
+        response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+        return null;
     }
 
     // Nom JSON du champ (@JsonProperty) ; à défaut, le nom Java (aussi pour un chemin imbriqué)
