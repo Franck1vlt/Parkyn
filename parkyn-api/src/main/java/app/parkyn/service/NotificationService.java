@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import app.parkyn.exception.NotFoundMessages;
 import app.parkyn.model.Notification;
 import app.parkyn.model.Reservation;
 import app.parkyn.model.User;
@@ -59,7 +60,7 @@ public class NotificationService {
     @Transactional
     public void markAsRead(UUID notificationId, UUID userId) {
         var notification = notificationRepository.findByIdAndUserId(notificationId, userId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification introuvable"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.NOTIFICATION));
         notification.setRead(true);
         notificationRepository.save(notification);
     }

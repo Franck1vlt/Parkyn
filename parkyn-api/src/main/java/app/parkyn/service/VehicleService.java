@@ -18,6 +18,7 @@ import app.parkyn.dto.VehicleRequest;
 import app.parkyn.dto.VehicleResponse;
 import app.parkyn.dto.VehicleStatusRequest;
 import app.parkyn.dto.VehicleUpdateRequest;
+import app.parkyn.exception.NotFoundMessages;
 import app.parkyn.model.Notification.NotificationType;
 import app.parkyn.model.Vehicle;
 import app.parkyn.repository.ReservationRepository;
@@ -172,6 +173,6 @@ public class VehicleService {
     }
 
     private Vehicle findActiveVehicle(UUID id){
-        return vehicleRepository.findById(id).filter(v -> v.getDeletedAt() == null).orElseThrow(() -> new ResponseStatusException(HttpStatusCode.valueOf(404), "Vehicle not found"));
+        return vehicleRepository.findById(id).filter(v -> v.getDeletedAt() == null).orElseThrow(() -> new ResponseStatusException(HttpStatusCode.valueOf(404), NotFoundMessages.VEHICLE));
     }
 }

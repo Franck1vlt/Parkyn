@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import app.parkyn.dto.SessionResponse;
+import app.parkyn.exception.NotFoundMessages;
 import app.parkyn.model.User;
 import app.parkyn.model.UserSession;
 import app.parkyn.repository.UserSessionRepository;
@@ -27,8 +28,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class SessionService {
-
-    private static final String SESSION_NOT_FOUND = "Session introuvable";
 
     private final UserSessionRepository userSessionRepository;
 
@@ -62,7 +61,7 @@ public class SessionService {
     @Transactional
     public void revoke(User user, UUID familyId) {
         if (userSessionRepository.revokeFamilyOfUser(familyId, user, OffsetDateTime.now()) == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, SESSION_NOT_FOUND);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.SESSION);
         }
     }
 
