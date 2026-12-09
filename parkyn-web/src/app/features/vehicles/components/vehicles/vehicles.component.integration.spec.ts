@@ -10,6 +10,7 @@ import { VehiclesComponent } from './vehicles.component';
 describe('VehiclesComponent with the real ErrorInterceptor', () => {
   const vehiclesUrl = `${environment.apiUrl}/vehicles`;
   const notificationsUrl = `${environment.apiUrl}/notifications`;
+  const DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
   let fixture: ComponentFixture<VehiclesComponent>;
   let httpMock: HttpTestingController;
   let show: ReturnType<typeof vi.spyOn>;
@@ -84,8 +85,8 @@ describe('VehiclesComponent with the real ErrorInterceptor', () => {
     httpMock.match(isList);
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show.mock.calls[0][0]).toBe("Ce véhicule n'existe plus.");
-    expect(show.mock.calls[0][0]).not.toBe('Ressource introuvable');
+    expect(show.mock.calls[0][0]).toBe(DENIED_TEXT);
+    expect(show.mock.calls[0][0]).not.toBe('Une erreur est survenue');
   });
 
   // Le texte de l'action remplace le toast générique, sans doublon
@@ -125,7 +126,7 @@ describe('VehiclesComponent with the real ErrorInterceptor', () => {
     failListWith(404);
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Ressource introuvable');
+    expect(show).toHaveBeenCalledWith(DENIED_TEXT);
   });
 
   // Un 500 au chargement reste géré par le seul intercepteur

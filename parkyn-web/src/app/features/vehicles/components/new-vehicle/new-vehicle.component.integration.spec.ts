@@ -15,7 +15,8 @@ describe('NewVehicleComponent with the real ErrorInterceptor', () => {
   const vehiclesUrl = `${environment.apiUrl}/vehicles`;
   const notificationsUrl = `${environment.apiUrl}/notifications`;
   const GENERIC_400 = "Les informations saisies n'ont pas pu être validées. Veuillez réessayer.";
-  const FORBIDDEN_TEXT = "Vous n'avez pas le droit de créer un véhicule.";
+  const FORBIDDEN_TEXT = 'Création impossible : accès refusé.';
+  const DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
   const OLD_FIXED_MESSAGE = 'Une erreur est survenue. Veuillez réessayer.';
   let fixture: ComponentFixture<NewVehicleComponent>;
   let httpMock: HttpTestingController;
@@ -162,7 +163,7 @@ describe('NewVehicleComponent with the real ErrorInterceptor', () => {
 
     expect(show).toHaveBeenCalledTimes(1);
     expect(show.mock.calls[0][0]).toBe(FORBIDDEN_TEXT);
-    expect(show.mock.calls[0][0]).not.toBe('Accès refusé');
+    expect(show.mock.calls[0][0]).not.toBe(DENIED_TEXT);
     expect(formAlert()).toBeNull();
     expect(host().textContent).not.toContain('Forbidden by API');
     expect(submitButton().disabled).toBe(false);

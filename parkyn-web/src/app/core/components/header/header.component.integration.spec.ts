@@ -19,6 +19,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
   const REFRESH_MS = 120000;
   const LOAD_ERROR = 'Impossible de charger les notifications.';
   const EMPTY_TEXT = 'Aucune notification';
+  const DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
   const unread1: NotificationResponse = {
     id: 'n1',
     type: 'NEW_RESERVATION',
@@ -233,7 +234,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
 
       expect(badge()).toBe('2');
       expect(show).toHaveBeenCalledTimes(1);
-      expect(show).toHaveBeenCalledWith('Accès refusé');
+      expect(show).toHaveBeenCalledWith(DENIED_TEXT);
     },
   );
 
@@ -350,7 +351,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
   );
 
   it.each<[number, string]>([
-    [404, 'Ressource introuvable'],
+    [404, DENIED_TEXT],
     [500, 'Erreur serveur interne'],
   ])(
     'keeps the notification unread, shows one global toast and no unhandled error when marking it read fails with a %i',
@@ -405,7 +406,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     answerList(403);
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Accès refusé');
+    expect(show).toHaveBeenCalledWith(DENIED_TEXT);
 
     await vi.advanceTimersByTimeAsync(3 * REFRESH_MS);
     const requests = httpMock.match(isList);

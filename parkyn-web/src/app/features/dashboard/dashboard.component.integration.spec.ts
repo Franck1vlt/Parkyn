@@ -15,6 +15,7 @@ describe('DashboardComponent with the real ErrorInterceptor', () => {
   const vehiclesUrl = `${environment.apiUrl}/vehicles`;
   const notificationsUrl = `${environment.apiUrl}/notifications`;
   const FORBIDDEN_TEXT = "Vous n'avez pas accès au tableau de bord.";
+  const DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
   let fixture: ComponentFixture<DashboardComponent>;
   let httpMock: HttpTestingController;
   let show: ReturnType<typeof vi.spyOn>;
@@ -82,7 +83,7 @@ describe('DashboardComponent with the real ErrorInterceptor', () => {
 
     expect(show).toHaveBeenCalledTimes(1);
     expect(show.mock.calls[0][0]).toBe(FORBIDDEN_TEXT);
-    expect(show.mock.calls[0][0]).not.toBe('Accès refusé');
+    expect(show.mock.calls[0][0]).not.toBe(DENIED_TEXT);
   });
 
   // Le 404 n'est pas géré par l'écran : seul l'intercepteur affiche un toast
@@ -90,7 +91,7 @@ describe('DashboardComponent with the real ErrorInterceptor', () => {
     failDashboardWith(404);
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Ressource introuvable');
+    expect(show).toHaveBeenCalledWith(DENIED_TEXT);
   });
 
   // Le 500 n'est pas géré par l'écran : seul l'intercepteur affiche un toast
@@ -110,7 +111,7 @@ describe('DashboardComponent with the real ErrorInterceptor', () => {
     fixture.detectChanges();
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Accès refusé');
+    expect(show).toHaveBeenCalledWith(DENIED_TEXT);
     expect(show.mock.calls[0][0]).not.toBe(FORBIDDEN_TEXT);
   });
 });

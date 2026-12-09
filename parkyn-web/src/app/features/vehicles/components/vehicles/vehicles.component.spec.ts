@@ -32,8 +32,8 @@ describe('VehiclesComponent error display', () => {
   const vehiclesUrl = `${environment.apiUrl}/vehicles`;
   const notificationsUrl = `${environment.apiUrl}/notifications`;
   const LOAD_ERROR_TEXT = 'Impossible de charger la liste. Rechargez la page.';
-  const NOT_FOUND_TEXT = "Ce véhicule n'existe plus.";
-  const DELETE_FORBIDDEN_TEXT = "Vous n'avez pas le droit de supprimer ce véhicule.";
+  // Même texte pour 403 et 404 : un refus ne révèle pas sa cause
+  const DELETE_DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
   const LOAD_FORBIDDEN_TEXT = "Vous n'avez pas accès à la liste des véhicules.";
   const DELETE_CONFLICT_TEXT =
     'Ce véhicule a des réservations à venir ou en cours : annulez-les avant de le supprimer.';
@@ -192,8 +192,8 @@ describe('VehiclesComponent error display', () => {
     expect(show).not.toHaveBeenCalled();
   });
 
-  // Un 404 à la suppression affiche le message « véhicule disparu »
-  it('toasts the vanished-vehicle message when the delete returns a 404', () => {
+  // Un 404 à la suppression affiche le texte commun des refus
+  it('toasts the general denied message when the delete returns a 404', () => {
     loadFirstPage();
 
     clickDelete();
@@ -202,7 +202,7 @@ describe('VehiclesComponent error display', () => {
     httpMock.match(isList);
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show.mock.calls[0][0]).toBe(NOT_FOUND_TEXT);
+    expect(show.mock.calls[0][0]).toBe(DELETE_DENIED_TEXT);
   });
 
   // Le véhicule a disparu, la liste doit se rafraîchir
@@ -215,15 +215,15 @@ describe('VehiclesComponent error display', () => {
     expect(httpMock.match(isList)).toHaveLength(1);
   });
 
-  // Un 403 à la suppression affiche le message de droits, sans rechargement
-  it('toasts the rights message and does not reload when the delete returns a 403', () => {
+  // Un 403 à la suppression affiche le même texte que le 404, sans rechargement
+  it('toasts the general denied message and does not reload when the delete returns a 403', () => {
     loadFirstPage();
 
     clickDelete();
     answerDelete(403);
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show.mock.calls[0][0]).toBe(DELETE_FORBIDDEN_TEXT);
+    expect(show.mock.calls[0][0]).toBe(DELETE_DENIED_TEXT);
     httpMock.expectNone(isList);
   });
 

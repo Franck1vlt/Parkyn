@@ -1,11 +1,20 @@
 package app.parkyn;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +29,7 @@ import app.parkyn.dto.LoginRequest;
 import app.parkyn.dto.LoginResponse;
 import app.parkyn.model.User;
 import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
 import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.ObjectMapper;
 
@@ -32,6 +42,7 @@ public class AuthControllerTest {
     @Autowired UserRepository userRepository;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired JwtService jwtService;
 
     private static final String TEST_EMAIL = "test@parkyn.app";
     private static final String TEST_PASSWORD = "Password123!";
@@ -100,6 +111,34 @@ public class AuthControllerTest {
         mockMvc.perform(post("/api/v1/auth/logout")
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isNoContent());
+    }
+
+    // Invariant 3 : le JWT ne porte jamais de permissions (un ADMIN a pourtant vehicle:delete en base)
+    @Test
+    public void jwtCarriesNoPermissions() throws Exception {
+        User admin = new TestUsers(userRepository, jdbcTemplate, passwordEncoder)
+            .createWithoutPassword("jwt-admin@parkyn.app", User.Role.ADMIN);
+
+        assertTokenCarriesOnlyStandardClaims(jwtService.generateToken(admin));
+        assertTokenCarriesOnlyStandardClaims(getAccessToken());
+    }
+
+    @Test
+    public void meResponseIsNotCacheable() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/me")
+                .header("Authorization", "Bearer " + getAccessToken())
+                .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", containsString("no-store")));
+    }
+
+    private void assertTokenCarriesOnlyStandardClaims(String token) throws Exception {
+        // Le payload est le 2e segment du JWT, en Base64URL
+        String payload = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
+        Map<?, ?> claims = objectMapper.readValue(payload, Map.class);
+
+        assertEquals(Set.of("sub", "iat", "exp"), claims.keySet());
+        assertFalse(payload.contains("vehicle:delete"));
     }
 
     private String getAccessToken() throws Exception {

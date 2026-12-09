@@ -270,7 +270,7 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       harness.detectChanges();
 
       expect(show).toHaveBeenCalledTimes(1);
-      expect(show).toHaveBeenCalledWith('Accès refusé');
+      expect(show).toHaveBeenCalledWith(ACTION_DENIED_TEXT);
       expect(byId('not-found')).toBeNull();
       expect(host.textContent).toContain('Renault Clio');
     });
@@ -285,8 +285,6 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
   const MAKE_AVAILABLE = 'Rendre disponible';
   // Même texte pour 403 et 404 : un refus ne révèle pas sa cause
   const ACTION_DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
-  const DELETE_FORBIDDEN_TEXT = "Vous n'avez pas le droit de supprimer ce véhicule.";
-  const DELETE_NOT_FOUND_TEXT = "Ce véhicule n'existe plus.";
   const DELETE_CONFLICT_TEXT =
     'Ce véhicule a des réservations à venir ou en cours : annulez-les avant de le supprimer.';
   const UPDATE_ALERT_TEXT = "Les informations du véhicule n'ont pas pu être validées.";
@@ -669,7 +667,7 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
 
     // 403 et 409 : la page reste affichée, un seul toast d'action
     it.each<[number, string]>([
-      [403, DELETE_FORBIDDEN_TEXT],
+      [403, ACTION_DENIED_TEXT],
       [409, DELETE_CONFLICT_TEXT],
     ])(
       'shows one action toast and keeps the page on a %i',
@@ -735,8 +733,8 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       successStatus: 204,
       success: null,
       texts: {
-        403: DELETE_FORBIDDEN_TEXT,
-        404: DELETE_NOT_FOUND_TEXT,
+        403: ACTION_DENIED_TEXT,
+        404: ACTION_DENIED_TEXT,
         409: DELETE_CONFLICT_TEXT,
       },
       modalOpen: () => deleteModal() !== null,

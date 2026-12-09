@@ -30,7 +30,9 @@ const GENERIC_400_MESSAGE =
 
 const NOT_FOUND_MESSAGE = 'Introuvable ou accès refusé.';
 // Même texte pour 403 et 404 : un refus ne révèle pas sa cause
-const WRITE_DENIED_MESSAGE = 'Action impossible : élément introuvable ou accès refusé.';
+export const WRITE_DENIED_MESSAGE = 'Action impossible : élément introuvable ou accès refusé.';
+// Création : pas de ressource existante, donc pas de « introuvable »
+export const CREATE_DENIED_MESSAGE = 'Création impossible : accès refusé.';
 
 // Source unique : action puis statut puis texte (alimente le message et le contexte HTTP)
 const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
@@ -48,17 +50,17 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
   },
   'create-vehicle': {
     400: GENERIC_400_MESSAGE,
-    403: "Vous n'avez pas le droit de créer un véhicule.",
+    403: CREATE_DENIED_MESSAGE,
   },
   'create-user': {
     400: GENERIC_400_MESSAGE,
-    403: "Vous n'avez pas le droit de créer cet utilisateur.",
+    403: CREATE_DENIED_MESSAGE,
     409: 'Cette adresse email est déjà utilisée.',
   },
   'create-reservation': {
     400: GENERIC_400_MESSAGE,
-    403: "Vous n'avez pas le droit de créer une réservation.",
-    404: "Ce véhicule ou ce conducteur n'existe plus.",
+    403: WRITE_DENIED_MESSAGE,
+    404: WRITE_DENIED_MESSAGE,
     409: "Ce véhicule n'est pas disponible sur cette période.",
   },
   // Texte provisoire : ces statuts affichent la page « introuvable », jamais de toast
@@ -102,8 +104,8 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
   'search-drivers': { 403: "Vous n'avez pas accès à la recherche de conducteurs." },
   'search-agents': { 403: "Vous n'avez pas accès à la recherche d'agents." },
   'delete-vehicle': {
-    403: "Vous n'avez pas le droit de supprimer ce véhicule.",
-    404: "Ce véhicule n'existe plus.",
+    403: WRITE_DENIED_MESSAGE,
+    404: WRITE_DENIED_MESSAGE,
     409: 'Ce véhicule a des réservations à venir ou en cours : annulez-les avant de le supprimer.',
   },
 };

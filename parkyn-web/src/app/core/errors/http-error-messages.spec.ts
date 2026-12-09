@@ -2,8 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { HANDLED_STATUSES } from '../interceptors/error-handling';
 import { describeHttpError, HttpAction, httpErrorContext } from './http-error-messages';
 
-const NOT_FOUND_TEXT = "Ce véhicule n'existe plus.";
-const DELETE_FORBIDDEN_TEXT = "Vous n'avez pas le droit de supprimer ce véhicule.";
+// Texte unique des écritures : un refus ne révèle jamais sa cause
+const WRITE_DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
+// Texte des créations : pas de ressource existante, donc pas de « introuvable »
+const CREATE_DENIED_TEXT = 'Création impossible : accès refusé.';
 const LOAD_FORBIDDEN_TEXT = "Vous n'avez pas accès à la liste des véhicules.";
 const DELETE_CONFLICT_TEXT =
   'Ce véhicule a des réservations à venir ou en cours : annulez-les avant de le supprimer.';
@@ -14,15 +16,18 @@ function httpError(status: number, body: unknown = null): HttpErrorResponse {
 }
 
 describe('describeHttpError', () => {
-  it('describes a vanished vehicle on a 404 when deleting', () => {
-    expect(describeHttpError(httpError(404), 'delete-vehicle')).toBe(NOT_FOUND_TEXT);
+  it('describes a 404 when deleting a vehicle with the single not-found-or-denied text, never the API body', () => {
+    const message = describeHttpError(httpError(404, 'Vehicle not found'), 'delete-vehicle');
+
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Vehicle not found');
   });
 
-  it('describes missing rights on a 403 when deleting, distinct from the 404 text', () => {
-    const message = describeHttpError(httpError(403), 'delete-vehicle');
+  it('describes a 403 when deleting a vehicle with the single not-found-or-denied text, never the API body', () => {
+    const message = describeHttpError(httpError(403, 'Forbidden by API'), 'delete-vehicle');
 
-    expect(message).toBe(DELETE_FORBIDDEN_TEXT);
-    expect(message).not.toBe(describeHttpError(httpError(404), 'delete-vehicle'));
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Forbidden by API');
   });
 
   // Le texte est fixe : le corps texte brut de l'API n'est jamais affiché
@@ -35,6 +40,26 @@ describe('describeHttpError', () => {
     expect(message).toBe(DELETE_CONFLICT_TEXT);
     expect(message).not.toBe(describeHttpError(httpError(403), 'delete-vehicle'));
     expect(message).not.toBe(describeHttpError(httpError(404), 'delete-vehicle'));
+  });
+
+  // Le 403 et le 404 de toute écriture donnent le même texte, sans révéler la cause
+  it.each<HttpAction>([
+    'delete-vehicle',
+    'create-reservation',
+    'handover-reservation',
+    'return-reservation',
+    'cancel-reservation',
+    'update-vehicle',
+    'update-vehicle-status',
+    'delete-user',
+  ])('shares the general text between the 403 and the 404 of %s', (action: HttpAction) => {
+    const forbidden = describeHttpError(httpError(403, 'Forbidden by API'), action);
+    const notFound = describeHttpError(httpError(404, 'Not found in API'), action);
+
+    expect(forbidden).toBe(WRITE_DENIED_TEXT);
+    expect(notFound).toBe(WRITE_DENIED_TEXT);
+    expect(forbidden).not.toContain('Forbidden by API');
+    expect(notFound).not.toContain('Not found in API');
   });
 
   it('words a 403 differently for loading the list and for deleting', () => {
@@ -133,8 +158,6 @@ describe('describeHttpError for load-dashboard', () => {
 });
 
 const GENERIC_400_TEXT = "Les informations saisies n'ont pas pu être validées. Veuillez réessayer.";
-const CREATE_VEHICLE_FORBIDDEN_TEXT = "Vous n'avez pas le droit de créer un véhicule.";
-const CREATE_USER_FORBIDDEN_TEXT = "Vous n'avez pas le droit de créer cet utilisateur.";
 const CREATE_USER_CONFLICT_TEXT = 'Cette adresse email est déjà utilisée.';
 
 describe('describeHttpError for create-vehicle', () => {
@@ -142,11 +165,12 @@ describe('describeHttpError for create-vehicle', () => {
     expect(describeHttpError(httpError(400), 'create-vehicle')).toBe(GENERIC_400_TEXT);
   });
 
-  it('describes missing rights on a 403 when creating a vehicle', () => {
-    const message = describeHttpError(httpError(403), 'create-vehicle');
+  it('describes a 403 when creating a vehicle with the creation text, distinct from the general text', () => {
+    const message = describeHttpError(httpError(403, 'Forbidden by API'), 'create-vehicle');
 
-    expect(message).toBe(CREATE_VEHICLE_FORBIDDEN_TEXT);
-    expect(message).not.toBe(describeHttpError(httpError(403), 'delete-vehicle'));
+    expect(message).toBe(CREATE_DENIED_TEXT);
+    expect(message).not.toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Forbidden by API');
   });
 
   // Les autres statuts donnent le message générique, jamais le corps de l'API
@@ -166,11 +190,12 @@ describe('describeHttpError for create-user', () => {
     expect(describeHttpError(httpError(400), 'create-user')).toBe(GENERIC_400_TEXT);
   });
 
-  it('describes missing rights on a 403 when creating a user, distinct from the vehicle text', () => {
-    const message = describeHttpError(httpError(403), 'create-user');
+  it('describes a 403 when creating a user with the creation text, distinct from the general text', () => {
+    const message = describeHttpError(httpError(403, 'Forbidden by API'), 'create-user');
 
-    expect(message).toBe(CREATE_USER_FORBIDDEN_TEXT);
-    expect(message).not.toBe(describeHttpError(httpError(403), 'create-vehicle'));
+    expect(message).toBe(CREATE_DENIED_TEXT);
+    expect(message).not.toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toContain('Forbidden by API');
   });
 
   // Le texte est fixe : le corps texte brut de l'API n'est jamais affiché
@@ -197,18 +222,19 @@ describe('describeHttpError for create-reservation', () => {
     expect(describeHttpError(httpError(400), 'create-reservation')).toBe(GENERIC_400_TEXT);
   });
 
-  it('describes missing rights on a 403, distinct from the vehicle and user texts', () => {
-    const message = describeHttpError(httpError(403), 'create-reservation');
+  // Le 403 ne révèle pas sa cause : même texte que le 404
+  it('describes a 403 with the single not-found-or-denied text, not the creation text', () => {
+    const message = describeHttpError(httpError(403, 'Forbidden by API'), 'create-reservation');
 
-    expect(message).toBe("Vous n'avez pas le droit de créer une réservation.");
-    expect(message).not.toBe(describeHttpError(httpError(403), 'create-vehicle'));
-    expect(message).not.toBe(describeHttpError(httpError(403), 'create-user'));
+    expect(message).toBe(WRITE_DENIED_TEXT);
+    expect(message).not.toBe(CREATE_DENIED_TEXT);
+    expect(message).not.toContain('Forbidden by API');
   });
 
-  it('describes a vanished vehicle or driver on a 404, never the API body', () => {
+  it('describes a 404 with the single not-found-or-denied text, never the API body', () => {
     const message = describeHttpError(httpError(404, 'Vehicle not found'), 'create-reservation');
 
-    expect(message).toBe("Ce véhicule ou ce conducteur n'existe plus.");
+    expect(message).toBe(WRITE_DENIED_TEXT);
     expect(message).not.toContain('Vehicle not found');
   });
 
@@ -330,8 +356,6 @@ describe('describeHttpError for the detail page loads', () => {
     },
   );
 });
-
-const WRITE_DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
 
 describe('describeHttpError for handover-reservation', () => {
   it('describes an invalid mileage on a 400', () => {
