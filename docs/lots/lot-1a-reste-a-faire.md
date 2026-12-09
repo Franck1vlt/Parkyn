@@ -27,8 +27,8 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - [x] F2 D2-5 (fait le 2026-12-03) : actions et modales des pages de détail, écran de remise des clés (kilométrage), le front cesse d'envoyer `conditionBefore`, `mileageStart` et `agentId`, `RESERVED` n'est plus envoyé comme statut, route `**` (URL inconnues, avec `NotFoundComponent`), correctifs ; points relevés en D2-4 : après une suppression réussie `details-vehicle` ne fait plus rien (`details-user` redirige vers `/users`), les actions de `details-vehicle` s'affichent pendant le chargement initial (état `ok` par défaut)
 - [x] F3 D2-6 (fait le 2026-12-03) : listes de sélection et notifications du header
 - [x] F4 Fin de D2 (fait le 2026-12-09) : intercepteur + header silencieux après panne (Q-P9), textes généraux des refus (Q1, Q3, Q4), accessibilité des modales (`ModalDialogDirective`) et des listes de sélection, tableau des textes `docs/lots/textes-des-toasts.md` à relire par Franck, brouillon `docs/adr/0005-gestion-des-erreurs-cote-front.md` (proposé). Pas de branche 422 dans l'intercepteur : le 422 n'a un texte que pour `update-vehicle-status`, les autres tombent sur « Une erreur est survenue ». Accessibilité des toasts : rôles `alert` / `status` déjà posés en D1, pas de changement. `X-Request-Id` côté front : fait, les toasts d'écran n'affichent pas de référence (seul l'intercepteur global l'ajoute, hors 0 et 429). À confirmer par Franck (Q7). Nouveau texte « Aucun résultat. » (listes de sélection) à valider
-- [ ] F5 E2 : documentation et job front de la CI
-- [ ] F6 D3 guards par permission (utilisateur authentifié mais non autorisé : page 404 ; session expirée ou révoquée : `/login`). Dépend de B1
+- [x] F5 E2 : documentation et job front de la CI
+- [x] F6 D3 guards par permission (utilisateur authentifié mais non autorisé : page 404 ; session expirée ou révoquée : `/login`). Dépend de B1
 - [ ] F7 D4 page « Mes sessions » (dépend de F6 pour le routage) : une carte par appareil (système et navigateur en clair, ex. « Windows · Chrome », « iOS · iPhone · Safari », « Android · Samsung Internet »), « Connecté le », badge « Cet appareil » ; pas d'adresse IP sur la page en production (visible seulement en développement, hors production) ; révocation appareil par appareil ou de tous les autres appareils, avec confirmation ; pas de bouton sur l'appareil courant (logout du menu) ; échec de chargement en ligne, toast si la révocation échoue
 - [x] F8 403 « Accès refusé » au premier chargement de `/login` : décision de Franck (option a) : `restoreSession()` n'appelle pas `POST /auth/refresh` quand le cookie `XSRF-TOKEN` est absent (aucune session ne peut exister)
 
@@ -53,6 +53,14 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - Modale « Modifier » d'un utilisateur : elle lève « Cannot find control with name: 'password' » à l'ouverture (champs absents du formulaire). Laissée telle quelle (décision D2-5) : elle n'a donc ni attributs de dialogue ni test d'accessibilité. À réparer avec Q-S4
 
 - Q7 (à confirmer par Franck) : X-Request-Id côté front conclu « fait » ; les toasts d'écran (textes d'action) n'affichent pas de référence, seul le toast de l'intercepteur global en affiche une
+
+## Décisions de Franck (F6, 2026-12-09)
+
+- Mapping route → permission validé : `/users*` `user:read:all` (`/users/new` `user:create`), `/vehicles*` `vehicle:read` (`/vehicles/new` `vehicle:create`), `/reservations*` une parmi `reservation:read:all|own` (`/reservations/new` une parmi `reservation:create:all|own`) ; plusieurs permissions = « une parmi »
+- Q2 : `/` reste derrière `AuthGuard` seul (le dashboard gère son 403) ; `/profile` : `AuthGuard` seul
+- Refus par `canMatch` (retombée sur `**` = page 404, URL inchangée) ; profil non chargé ou route sans permission déclarée = refus
+- UI niveau 1 seulement : liens du header et boutons « Ajouter / Nouveau »
+- Q8 : les usages restants de `hasRole` / `getRole` (`users`, `new-user`, `dashboard`, liste « permissions » du profil) et `User.Role` seront supprimés lors de l'étape Contract, avant la fin du lot 1a (à planifier avec B7)
 
 ## Rappels backend (décision de Franck sur Q-S5)
 
@@ -81,6 +89,8 @@ Produit :
 - [x] Q-P8 Libellés des 6 statuts de réservation : le champ `status` n'est utilisé que pour choisir les actions affichées, aucun badge de statut n'est ajouté (l'affichage du statut reste hors lot 1a)
 
 ## Hors lot 1a (noté)
+
+- Budget du bundle initial dépassé : `npm run build` avertit (536,55 kB pour 500 kB), le build passe ; à traiter (découpage ou budget) hors lot 1a
 
 - Messages d'id du corps de requête non unifiés (relevé en B5, hors périmètre) : « Véhicule introuvable » dans `ReservationService`, « Driver not found » dans `DriverAssignmentService`
 - Affichage du `status` des réservations (une annulée apparaît « en cours »)
