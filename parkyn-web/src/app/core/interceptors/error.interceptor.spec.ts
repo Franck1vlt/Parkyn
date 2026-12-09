@@ -13,6 +13,8 @@ import { HANDLED_BY_SCREEN, HANDLED_STATUSES, QUIET_ERRORS } from './error-handl
 
 describe('ErrorInterceptor', () => {
   const url = '/api/v1/a';
+  // Texte commun du 403 et du 404 non déclarés : un refus ne révèle pas sa cause
+  const DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
   let http: HttpClient;
   let httpMock: HttpTestingController;
   let show: ReturnType<typeof vi.spyOn>;
@@ -69,18 +71,23 @@ describe('ErrorInterceptor', () => {
     expect(show).toHaveBeenCalledWith('Erreur serveur interne');
   });
 
-  it('shows the access denied toast on a 403', () => {
-    failWith(403);
+  it.each([403, 404])('shows the common not-found-or-denied toast on a %i', (status: number) => {
+    failWith(status);
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Accès refusé');
+    expect(show).toHaveBeenCalledWith(DENIED_TEXT);
   });
 
-  it('shows the not found toast on a 404', () => {
-    failWith(404);
+  it('shows the same text on a 403 and on a 404, never the API body', () => {
+    failWith(403, { body: { message: 'Forbidden secret' } });
+    failWith(404, { body: 'Not found secret' });
 
-    expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Ressource introuvable');
+    expect(show).toHaveBeenCalledTimes(2);
+    expect(show.mock.calls[0]).toEqual(show.mock.calls[1]);
+    expect(show.mock.calls[0]).toEqual([DENIED_TEXT]);
+    show.mock.calls.forEach((call: unknown[]) => {
+      expect(JSON.stringify(call)).not.toContain('secret');
+    });
   });
 
   // Un 422 non déclaré par l'écran affiche le toast générique, quel que soit le corps
@@ -194,7 +201,7 @@ describe('ErrorInterceptor', () => {
   // Un statut absent de la liste garde son toast habituel
   it.each([
     [500, 'Erreur serveur interne'],
-    [404, 'Ressource introuvable'],
+    [404, DENIED_TEXT],
   ])('still toasts a status not listed in HANDLED_STATUSES (%i)', (status, message) => {
     const context = new HttpContext().set(HANDLED_STATUSES, [400, 410]);
 
@@ -231,8 +238,8 @@ describe('ErrorInterceptor', () => {
   // Les autres statuts gardent leur toast même sur une requête silencieuse
   it.each<[number, string]>([
     [400, 'Une erreur est survenue'],
-    [403, 'Accès refusé'],
-    [404, 'Ressource introuvable'],
+    [403, DENIED_TEXT],
+    [404, DENIED_TEXT],
   ])('still toasts a %i on a request flagged quiet', (status: number, message: string) => {
     const context = new HttpContext().set(QUIET_ERRORS, true);
 
@@ -266,8 +273,8 @@ describe('ErrorInterceptor', () => {
     // L'identifiant de requête est transmis au toast avec le message du statut
     it.each([
       [400, 'Une erreur est survenue'],
-      [403, 'Accès refusé'],
-      [404, 'Ressource introuvable'],
+      [403, DENIED_TEXT],
+      [404, DENIED_TEXT],
       [422, 'Une erreur est survenue'],
       [500, serverError],
     ])('passes the request id to the toast on a %i', (status, message) => {

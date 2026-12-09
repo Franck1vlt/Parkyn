@@ -174,7 +174,7 @@ describe('DriverSelectComponent with the real ErrorInterceptor', () => {
     drainUnhandledErrors();
   });
 
-  // Le 403 ne révèle pas sa cause : texte d'action général, jamais « Accès refusé »
+  // Le 403 ne révèle pas sa cause : texte d'action général, jamais le texte commun des refus
   it('shows one action toast and the inline error on a 403, never the generic denied text', async () => {
     await search('ma');
 
@@ -182,7 +182,9 @@ describe('DriverSelectComponent with the real ErrorInterceptor', () => {
 
     expect(show).toHaveBeenCalledTimes(1);
     expect(show.mock.calls[0][0]).toBe(FORBIDDEN_TOAST);
-    expect(show).not.toHaveBeenCalledWith('Accès refusé');
+    expect(show).not.toHaveBeenCalledWith(
+      'Action impossible : élément introuvable ou accès refusé.',
+    );
     expect(errorText()?.textContent?.trim()).toBe(SEARCH_ERROR);
     expect(host().textContent).not.toContain('SQL boom');
     drainUnhandledErrors();

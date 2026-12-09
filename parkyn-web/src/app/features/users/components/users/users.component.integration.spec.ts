@@ -11,6 +11,7 @@ import { UsersComponent } from './users.component';
 describe('UsersComponent with the real ErrorInterceptor', () => {
   const usersUrl = `${environment.apiUrl}/users`;
   const notificationsUrl = `${environment.apiUrl}/notifications`;
+  const DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
   let fixture: ComponentFixture<UsersComponent>;
   let httpMock: HttpTestingController;
   let show: ReturnType<typeof vi.spyOn>;
@@ -56,7 +57,7 @@ describe('UsersComponent with the real ErrorInterceptor', () => {
 
     expect(show).toHaveBeenCalledTimes(1);
     expect(show.mock.calls[0][0]).toBe("Vous n'avez pas accès à la liste des utilisateurs.");
-    expect(show.mock.calls[0][0]).not.toBe('Accès refusé');
+    expect(show.mock.calls[0][0]).not.toBe(DENIED_TEXT);
   });
 
   // Le 404 n'est pas géré par l'écran : seul l'intercepteur affiche un toast
@@ -64,7 +65,7 @@ describe('UsersComponent with the real ErrorInterceptor', () => {
     failListWith(404);
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Ressource introuvable');
+    expect(show).toHaveBeenCalledWith(DENIED_TEXT);
   });
 
   // Le 500 n'est pas géré par l'écran : seul l'intercepteur affiche un toast

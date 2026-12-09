@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
+import { WRITE_DENIED_MESSAGE } from '../errors/http-error-messages';
 import { ToastService } from '../services/toast.service';
 import {
   HANDLED_BY_SCREEN,
@@ -45,7 +46,7 @@ function toastMessage(error: HttpErrorResponse, handledByScreen: boolean): strin
   if (error.status === 429) return handledByScreen ? null : tooManyRequestsMessage(error);
   if (error.status === 0) return 'Serveur injoignable';
   if (error.status >= 500) return 'Erreur serveur interne';
-  if (error.status === 403) return 'Accès refusé';
-  if (error.status === 404) return 'Ressource introuvable';
+  // 403 et 404 non déclarés : même texte, un refus ne révèle pas sa cause
+  if (error.status === 403 || error.status === 404) return WRITE_DENIED_MESSAGE;
   return 'Une erreur est survenue';
 }

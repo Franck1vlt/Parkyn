@@ -180,8 +180,8 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
   });
 
   it.each<[number, string, string]>([
-    [403, 'Forbidden by API', "Vous n'avez pas le droit de créer une réservation."],
-    [404, 'Vehicle not found', "Ce véhicule ou ce conducteur n'existe plus."],
+    [403, 'Forbidden by API', 'Action impossible : élément introuvable ou accès refusé.'],
+    [404, 'Vehicle not found', 'Action impossible : élément introuvable ou accès refusé.'],
     [409, 'Véhicule non disponible', "Ce véhicule n'est pas disponible sur cette période."],
   ])(
     'shows exactly one toast with the action text on a %i',
