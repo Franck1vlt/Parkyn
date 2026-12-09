@@ -1,13 +1,14 @@
 ---
 name: multi-agent-tdd-pipeline
-description: "Workflow TDD complet d'une tâche Parkyn : test-planner → test-writer → vérification du rouge → code-writer → code-reviewer → code-merger, avec validation de Franck à chaque étape clé."
+description: "Workflow TDD complet d'une tâche Parkyn : test-planner → test-writer → vérification du rouge → code-writer → code-reviewer → code-merger, avec validation de Franck à chaque étape clé. Use this skill when the user asks to implement, add, fix or change a non-trivial feature, endpoint, business rule, permission rule or screen in Parkyn (backend or frontend), or refers to a task of the lot checklist in docs/lots/ (e.g. \"on attaque la tâche X\", \"implémente…\", \"ajoute…\", \"corrige le bug…\"). Do not use it for questions, explanations, a one-off review (use /review), docs-only edits, config tweaks or trivial one-line changes."
 argument-hint: "<tâche ou référence dans la checklist du lot>"
-disable-model-invocation: true
 ---
 
 # Workflow TDD
 
 Tâche demandée : $ARGUMENTS
+
+Si `$ARGUMENTS` est vide (skill déclenché automatiquement), la tâche est celle décrite par Franck dans la conversation. Reformule-la en une phrase avant l'étape 1. Si elle est ambiguë, pose la question avant de lancer `test-planner`.
 
 Tu orchestres la chaîne. Chaque sous-agent démarre sans contexte : transmets-lui à chaque appel tout ce dont il a besoin (tâche, plan validé, sorties des étapes précédentes utiles). Les sous-agents ne peuvent pas s'appeler entre eux : c'est toi qui enchaînes.
 

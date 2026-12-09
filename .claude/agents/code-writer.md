@@ -32,6 +32,7 @@ Tu travailles pour un développeur junior qui apprend : ton code doit être lisi
 - Frontend : composants standalone, accès API via les services, aucun token dans `localStorage`.
 - Code et identifiants en anglais, messages utilisateur et commentaires en français, commentaires d'une ligne.
 - Si tu reçois des constats de `code-reviewer`, traite-les tous et seulement eux.
+- Avant de terminer, lance uniquement les tests liés à ta modification (commande ciblée du CLAUDE.md), et donne le résultat. Ne lance pas la suite complète.
 
 ## Format de réponse
 
