@@ -80,7 +80,7 @@ public class MePermissionsTest {
 
         me(driver)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.permissions").value(DRIVER_PERMISSIONS));
+            .andExpect(jsonPath("$.permissions", is(DRIVER_PERMISSIONS)));
     }
 
     // Cas 2
@@ -131,7 +131,7 @@ public class MePermissionsTest {
 
         me(driverA)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.permissions").value(DRIVER_PERMISSIONS))
+            .andExpect(jsonPath("$.permissions", is(DRIVER_PERMISSIONS)))
             .andExpect(jsonPath("$.permissions", not(hasItem("vehicle:delete"))));
         me(driverB)
             .andExpect(status().isOk())

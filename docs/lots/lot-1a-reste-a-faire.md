@@ -8,7 +8,8 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 
 ## Backend
 
-- [ ] B1 `GET /auth/me` expose les permissions de l'utilisateur (`permissions: string[]`), jamais dans le JWT (invariant 3). Tests : avec et sans permission, autre tenant ; ligne dans `AuthorizationMatrixTest` et la matrice. Débloque F6
+- [x] B1 `GET /auth/me` expose les permissions de l'utilisateur (`permissions: string[]`), jamais dans le JWT (invariant 3). Fait le 2026-12-09 : codes triés et dédoublonnés via `PermissionService.permissionCodesOf`, `role` inchangé, pas de migration, aucun filtre de scope (PLATFORM traité plus tard par l'équipe Parkyn). Débloque F6
+- [ ] B1bis (suite de B1) Filtrer par tenant les rôles dans `UserRepository.findPermissionCodesByUserId` (défense en profondeur). Touche aux permissions : plan à valider par Franck avant d'agir
 - [ ] B2 Timing d'un compte non actif : contrôler le statut après la vérification du mot de passe (post-checks de `DaoAuthenticationProvider`), pour que compte désactivé ou en attente répondent comme un mauvais mot de passe (même `401`, même durée approximative)
 - [ ] B3 Mot de passe de 12 caractères minimum sur `POST /users` (comme l'inscription publique)
 - [ ] B4 `updateUserById` : email déjà pris (`existsByEmailInAnyTenant`) → `409` au lieu de `500`

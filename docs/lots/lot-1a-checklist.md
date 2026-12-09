@@ -272,6 +272,8 @@
 - [ ] `.env` : `FRONTEND_URL` doit valoir `http://localhost` en local (point d'entrée nginx, port 80) ; avec `localhost:5000` le lien d'email ne mène à rien (relevé en D2, étape 2)
 - [x] Frontend : `toast.component.spec.ts` et `login.component.spec.ts` ne sont plus signalés par Prettier (constat du 2026-11-26, D2 lot 1)
 - [ ] Frontend : `npx prettier --check src` signale encore 7 fichiers sans rapport avec D2 lot 1 (constat du 2026-11-26) ; à reformater lors d'une étape dédiée
+- [x] Backend (B1, `GET /auth/me` expose les permissions) : fait le 2026-12-09. `MeResponse` gagne `permissions` (`string[]`), remplie par `AuthService` via `PermissionService.permissionCodesOf` : codes triés et dédoublonnés, chargés côté serveur à chaque appel, jamais dans le JWT (invariant 3). `role` inchangé, aucune migration. Décision : aucun filtre de scope, le cas PLATFORM sera traité plus tard par l'équipe Parkyn. Tests : `MePermissionsTest` 5 (DRIVER : ses 7 codes exacts, AGENT sans permission d'administration, utilisateur sans rôle : `[]`, seulement les rôles de l'utilisateur, tri et absence de doublon) ; `AuthControllerTest` : `jwtCarriesNoPermissions` et `meResponseIsNotCacheable` (verts d'emblée). Rouges avant le code : 5 tests sur `$.permissions` absent. 197 tests ciblés verts (sans `clean`), relecture : validé. Débloque F6
+- [ ] Backend (B1bis, défense en profondeur, voir `lot-1a-reste-a-faire.md`) : filtrer par tenant les rôles dans `UserRepository.findPermissionCodesByUserId` ; touche aux permissions, plan à valider par Franck
 
 ## Tests de portée
 

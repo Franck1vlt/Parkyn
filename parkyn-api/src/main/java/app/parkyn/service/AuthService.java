@@ -44,6 +44,7 @@ public class AuthService {
     private final ApplicationEventPublisher eventPublisher;
     private final VerificationTokenService verificationTokenService;
     private final RateLimiter rateLimiter;
+    private final PermissionService permissionService;
 
     // Même message pour tous les refus du refresh : le client ne doit pas savoir si le token a existé
     private static final String SESSION_EXPIRED = "Session expirée, veuillez vous reconnecter";
@@ -188,7 +189,8 @@ public class AuthService {
     }
 
     public MeResponse me(User user) {
-        return MeResponse.from(user);
+        // Permissions chargées côté serveur, jamais lues depuis le JWT
+        return MeResponse.from(user, permissionService.permissionCodesOf(user.getId()));
     }
 
     // En-tête choisi par le client : tronqué à la taille de la colonne plutôt qu'un 500 au login

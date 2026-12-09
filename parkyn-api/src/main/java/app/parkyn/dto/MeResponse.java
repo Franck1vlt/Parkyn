@@ -1,5 +1,7 @@
 package app.parkyn.dto;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 import app.parkyn.model.User;
@@ -10,9 +12,13 @@ public record MeResponse(
     String firstname,
     String lastname,
     String email,
-    Role role
+    Role role,
+    List<String> permissions
 ) {
-    public static MeResponse from(User user) {
-        return new MeResponse(user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(), user.getRole());
+    public static MeResponse from(User user, Collection<String> permissions) {
+        // Copie dédoublonnée et triée : ordre stable, indépendant du cache
+        List<String> sortedPermissions = permissions.stream().distinct().sorted().toList();
+        return new MeResponse(user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(), user.getRole(),
+            sortedPermissions);
     }
 }
