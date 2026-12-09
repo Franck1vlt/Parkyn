@@ -29,7 +29,7 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - [x] F4 Fin de D2 (fait le 2026-12-09) : intercepteur + header silencieux après panne (Q-P9), textes généraux des refus (Q1, Q3, Q4), accessibilité des modales (`ModalDialogDirective`) et des listes de sélection, tableau des textes `docs/lots/textes-des-toasts.md` à relire par Franck, brouillon `docs/adr/0005-gestion-des-erreurs-cote-front.md` (proposé). Pas de branche 422 dans l'intercepteur : le 422 n'a un texte que pour `update-vehicle-status`, les autres tombent sur « Une erreur est survenue ». Accessibilité des toasts : rôles `alert` / `status` déjà posés en D1, pas de changement. `X-Request-Id` côté front : fait, les toasts d'écran n'affichent pas de référence (seul l'intercepteur global l'ajoute, hors 0 et 429). À confirmer par Franck (Q7). Nouveau texte « Aucun résultat. » (listes de sélection) à valider
 - [x] F5 E2 : documentation et job front de la CI
 - [x] F6 D3 guards par permission (utilisateur authentifié mais non autorisé : page 404 ; session expirée ou révoquée : `/login`). Dépend de B1
-- [ ] F7 D4 page « Mes sessions » (dépend de F6 pour le routage) : une carte par appareil (système et navigateur en clair, ex. « Windows · Chrome », « iOS · iPhone · Safari », « Android · Samsung Internet »), « Connecté le », badge « Cet appareil » ; pas d'adresse IP sur la page en production (visible seulement en développement, hors production) ; révocation appareil par appareil ou de tous les autres appareils, avec confirmation ; pas de bouton sur l'appareil courant (logout du menu) ; échec de chargement en ligne, toast si la révocation échoue
+- [x] F7 D4 page « Mes sessions » (dépend de F6 pour le routage) : une carte par appareil (système et navigateur en clair, ex. « Windows · Chrome », « iOS · iPhone · Safari », « Android · Samsung Internet »), « Connecté le », badge « Cet appareil » ; pas d'adresse IP sur la page en production (visible seulement en développement, hors production) ; révocation appareil par appareil ou de tous les autres appareils, avec confirmation ; pas de bouton sur l'appareil courant (logout du menu) ; échec de chargement en ligne, toast si la révocation échoue
 - [x] F8 403 « Accès refusé » au premier chargement de `/login` : décision de Franck (option a) : `restoreSession()` n'appelle pas `POST /auth/refresh` quand le cookie `XSRF-TOKEN` est absent (aucune session ne peut exister)
 
 ## Décisions de Franck (D2-5, 2026-12-03)
@@ -99,6 +99,11 @@ Produit :
 - Email unique par entreprise (`(tenant_id, email)`, login par entreprise, compatible SSO) ; plaque unique par tenant
 - Vérification d'un `sid` à chaque requête (révocation immédiate de l'access token) : l'access token de 15 minutes est accepté pour l'instant, un appareil révoqué garde son access token jusqu'à 15 minutes
 - L'API renvoie l'IP de chaque session (`GET /auth/sessions`) ; le front ne l'affiche qu'en développement
+- Page « Mes sessions » (F7) : l'IP masquée en production n'est que de l'affichage, l'API l'envoie toujours (à ne plus envoyer en production, côté backend)
+- Page « Mes sessions » (F7) : un iPad récent s'affiche « macOS » (heuristique du user agent)
+- Page « Mes sessions » (F7) : après la révocation d'une carte, le focus tombe sur `body` (le bouton qui ouvrait la modale disparaît)
+- Page « Mes sessions » (F7) : si le rechargement échoue après une révocation réussie, la liste est vidée
+- Page « Mes sessions » (F7) : sur un statut 0 au chargement, l'encart en ligne et le toast global s'affichent tous les deux (doublon)
 - PLATFORM (B10) : la définition d'administrateur (`roles:manage`) ne filtre pas sur `permissions.scope` ; à revoir quand l'équipe Parkyn ajoutera le scope PLATFORM
 - La même course d'unicité d'email (vue en B10 pour le dernier administrateur) existe sur `POST /users` : deux créations simultanées avec le même email ; non traitée
 - Défaut existant repéré en B10 : `UserAccessPolicy` peut lever une `NullPointerException` si l'acteur n'a qu'un rôle de tenant (`User.getRole()` renvoie `null`) ; non traité
