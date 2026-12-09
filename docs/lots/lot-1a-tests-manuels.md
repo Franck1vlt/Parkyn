@@ -2,6 +2,29 @@
 
 Prérequis : `docker compose up -d --build`, puis `docker compose restart nginx` après une reconstruction de l'API. Application sur http://localhost. Ouvrir les outils du navigateur (F12, onglet Network).
 
+## F6 : guards par permission
+
+Trois comptes du même tenant : ADMIN, AGENT, DRIVER. Se connecter avec chacun tour à tour (se déconnecter entre deux).
+
+1. ADMIN : observer le header et les pages de liste.
+   Attendu : liens utilisateurs, véhicules et réservations visibles ; boutons « Ajouter » / « Nouveau » visibles.
+2. AGENT : même observation.
+   Attendu : liens et boutons conformes à ses permissions (pas de bouton d'ajout de véhicule, `vehicle:create` lui est retirée).
+3. DRIVER : même observation.
+   Attendu : seuls les liens et boutons permis par ses permissions (réservations, véhicules en lecture) ; aucun lien utilisateurs.
+4. Connecté en DRIVER, taper à la main `http://localhost/users`.
+   Attendu : page « Page introuvable », URL inchangée, aucun toast.
+5. Connecté en AGENT, taper à la main `http://localhost/vehicles/new`.
+   Attendu : même page 404, URL inchangée.
+6. Connecté sans `user:create` (AGENT sur `/users/new` si la permission manque, sinon DRIVER), taper `http://localhost/users/new`.
+   Attendu : page 404, et non un écran de détail ou de création.
+7. Sans session (fenêtre privée), taper `http://localhost/vehicles`.
+   Attendu : redirection vers `/login`.
+8. Chaque compte : ouvrir `http://localhost/profile`.
+   Attendu : la page s'affiche pour tous.
+9. Chaque compte : F5 sur une page autorisée.
+   Attendu : la page reste affichée (pas de 404 le temps du chargement du profil).
+
 ## F8 : plus de refresh sans cookie XSRF
 
 1. Ouvrir une fenêtre privée, onglet Network ouvert, juste après `docker compose up`, et aller sur `http://localhost/login`.
