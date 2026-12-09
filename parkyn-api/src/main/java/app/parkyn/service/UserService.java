@@ -32,6 +32,7 @@ public class UserService {
     private final RoleAssignmentService roleAssignmentService;
     private final SessionService sessionService;
 
+    private static final String SELF_DEACTIVATION_MESSAGE = "Vous ne pouvez pas désactiver votre propre compte";
 
     @Transactional
     public Page<UserResponse> getUsers(User.Role role, Pageable pageable) {
@@ -83,6 +84,7 @@ public class UserService {
         User user = findActiveUser(id);
         enforce(userAccessPolicy.decide(currentUser, UserAction.UPDATE, user));
         enforce(userAccessPolicy.decideRoleAssignment(currentUser, request.role()));
+        if (Boolean.FALSE.equals(request.active())) rejectSelfDeactivation(currentUser, user);
 
         if (request.firstname() != null) user.setFirstName(request.firstname());
         if (request.lastname()  != null) user.setLastName(request.lastname());
@@ -99,6 +101,7 @@ public class UserService {
     public void deleteUserById(User currentUser, UUID id) {
         User user = findActiveUser(id);
         enforce(userAccessPolicy.decide(currentUser, UserAction.DELETE, user));
+        rejectSelfDeactivation(currentUser, user);
 
         user.setActive(false);
         userRepository.save(user);
@@ -139,6 +142,13 @@ public class UserService {
 
     private User findActiveUser(UUID id){
         return userRepository.findById(id).filter(v -> v.getStatus() == User.Status.ACTIVE).orElseThrow(() -> new ResponseStatusException(HttpStatusCode.valueOf(404), "User not found"));
+    }
+
+    // Refuse (409) qu'un utilisateur désactive son propre compte
+    private void rejectSelfDeactivation(User currentUser, User target) {
+        if (currentUser.getId().equals(target.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, SELF_DEACTIVATION_MESSAGE);
+        }
     }
 
     private void enforce(AccessDecision decision) {
