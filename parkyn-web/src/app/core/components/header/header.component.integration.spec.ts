@@ -4,6 +4,7 @@ import {
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { environment } from '../../../../environments/environment';
@@ -759,4 +760,122 @@ describe('HeaderComponent navigation links by permission', () => {
       expect(linkCount('/reservations')).toBe(menuOpen ? 2 : 1);
     },
   );
+});
+
+// Page d'arrivée vide : la vraie page ferait ses propres appels HTTP
+@Component({ selector: 'app-sessions-stub', template: '' })
+class SessionsStubComponent {}
+
+describe('HeaderComponent profile menu sessions link', () => {
+  const authUrl = `${environment.apiUrl}/auth`;
+  const notificationsUrl = `${environment.apiUrl}/notifications`;
+  let fixture: ComponentFixture<HeaderComponent>;
+  let httpMock: HttpTestingController;
+  let router: Router;
+
+  beforeEach(async () => {
+    // Timers simulés : le header relance ses notifications toutes les 2 minutes
+    vi.useFakeTimers();
+    await TestBed.configureTestingModule({
+      imports: [HeaderComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'profile/sessions', component: SessionsStubComponent }]),
+      ],
+    }).compileComponents();
+
+    httpMock = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    httpMock
+      .match((r: HttpRequest<unknown>) => r.url === notificationsUrl)
+      .forEach((r: TestRequest) => r.flush([]));
+    httpMock.verify();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  // Profil sans aucune permission chargé par le vrai AuthService, puis header affiché
+  function render(): void {
+    const me: CurrentUser = {
+      id: 'u1',
+      firstname: 'Alice',
+      lastname: 'Martin',
+      email: 'alice@example.com',
+      role: 'DRIVER',
+      permissions: [],
+    };
+    TestBed.inject(AuthService).currentUserDetails().subscribe();
+    httpMock.expectOne(`${authUrl}/me`).flush(me);
+    fixture = TestBed.createComponent(HeaderComponent);
+    fixture.detectChanges();
+  }
+
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function buttonByText(text: string): HTMLButtonElement | undefined {
+    return Array.from(host().querySelectorAll('button')).find(
+      (b: HTMLButtonElement) => b.textContent?.trim() === text,
+    );
+  }
+
+  // Le bouton rond porte les initiales : AM pour Alice Martin
+  function openProfileMenu(): void {
+    buttonByText('AM')!.click();
+    fixture.detectChanges();
+  }
+
+  function sessionsLink(): HTMLAnchorElement | undefined {
+    return Array.from(host().querySelectorAll('a')).find(
+      (a: HTMLAnchorElement) => a.textContent?.trim() === 'Mes sessions',
+    );
+  }
+
+  it('shows a Mes sessions link to /profile/sessions in the profile menu, whatever the permissions', () => {
+    render();
+    openProfileMenu();
+
+    const link = sessionsLink();
+
+    expect(link, 'lien « Mes sessions » introuvable').toBeDefined();
+    expect(link!.getAttribute('href')).toBe('/profile/sessions');
+  });
+
+  it('places the sessions link below the profile link and above the logout button', () => {
+    render();
+    openProfileMenu();
+
+    const profileLink = host().querySelector<HTMLAnchorElement>('a[href="/profile"]')!;
+    const link = sessionsLink();
+    const logout = buttonByText('Se déconnecter')!;
+
+    expect(link, 'lien « Mes sessions » introuvable').toBeDefined();
+    const afterProfile = profileLink.compareDocumentPosition(link!);
+    const beforeLogout = link!.compareDocumentPosition(logout);
+    expect(afterProfile & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(beforeLogout & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('closes the profile menu and opens the sessions page when the link is clicked', async () => {
+    render();
+    openProfileMenu();
+    const link = sessionsLink();
+    expect(link, 'lien « Mes sessions » introuvable').toBeDefined();
+
+    link!.click();
+    fixture.detectChanges();
+    // Timers simulés : on laisse la navigation se terminer sans attendre la stabilité
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(sessionsLink()).toBeUndefined();
+    expect(buttonByText('Se déconnecter')).toBeUndefined();
+    expect(router.url).toBe('/profile/sessions');
+  });
 });

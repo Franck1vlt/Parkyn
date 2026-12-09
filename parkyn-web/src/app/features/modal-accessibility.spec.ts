@@ -11,6 +11,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { environment } from '../../environments/environment';
 import { DetailsReservationComponent } from './reservations/components/details-reservation/details-reservation.component';
 import { DetailsUserComponent } from './users/components/details-user/details-user.component';
+import { SessionsComponent } from './sessions/sessions.component';
 import { DetailsVehicleComponent } from './vehicles/components/details-vehicle/details-vehicle.component';
 
 // Page affichée et outils pour la piloter
@@ -474,6 +475,66 @@ describe('Modal accessibility on the reservation page', () => {
         modalButton(page, "Confirmer l'annulation").click();
         page.detect();
         return failRequest(isPost('cancel'));
+      },
+    },
+  ];
+
+  defineAll(cases);
+});
+
+describe('Modal accessibility on the sessions page', () => {
+  const sessionsUrl = `${environment.apiUrl}/auth/sessions`;
+  const sessions = [
+    {
+      id: 's-current',
+      user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36',
+      ip: '203.0.113.10',
+      signed_in_at: '2026-12-05T10:30:00Z',
+      last_active_at: '2026-12-09T08:00:00Z',
+      current: true,
+    },
+    {
+      id: 's-phone',
+      user_agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) Safari/604.1',
+      ip: '198.51.100.23',
+      signed_in_at: '2026-12-01T18:05:00Z',
+      last_active_at: '2026-12-08T21:10:00Z',
+      current: false,
+    },
+  ];
+  let httpMock: HttpTestingController;
+
+  const isRevokeOthers = (r: HttpRequest<unknown>) =>
+    r.method === 'DELETE' && r.url === sessionsUrl;
+
+  beforeEach(async () => {
+    httpMock = await configure(SessionsComponent, 'profile/sessions');
+  });
+
+  afterEach(() => teardown(httpMock));
+
+  async function load(): Promise<Page> {
+    const page = await openPage('/profile/sessions', SessionsComponent);
+    httpMock
+      .expectOne((r: HttpRequest<unknown>) => r.method === 'GET' && r.url === sessionsUrl)
+      .flush(sessions, OK);
+    page.detect();
+    return page;
+  }
+
+  const cases: ModalCase[] = [
+    {
+      name: 'sessions',
+      load,
+      opener: 'Déconnecter les autres appareils',
+      title: 'Déconnecter les autres appareils',
+      fields: [],
+      focus: { button: 'Annuler' },
+      closer: 'Annuler',
+      submit: (page: Page) => {
+        modalButton(page, 'Confirmer').click();
+        page.detect();
+        return () => httpMock.expectOne(isRevokeOthers).error(new ProgressEvent('error'));
       },
     },
   ];

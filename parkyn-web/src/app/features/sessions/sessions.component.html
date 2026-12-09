@@ -1,0 +1,106 @@
+<app-header />
+
+<main class="min-h-screen py-8 px-4 bg-gray-100">
+  <div class="max-w-3xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <h1 class="text-2xl text-orange-500 font-bold uppercase">Mes sessions</h1>
+      @if (canRevokeOthers()) {
+        <button
+          type="button"
+          (click)="askRevokeOthers()"
+          class="text-white bg-red-600 hover:bg-red-700 focus:ring-4 focus:ring-red-300 shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+        >
+          Déconnecter les autres appareils
+        </button>
+      }
+    </div>
+
+    <app-inline-error [id]="'sessions-load-error'" [messages]="loadError()" />
+
+    <ul class="space-y-4">
+      @for (session of sessions(); track session.id) {
+        <li data-testid="session-card" class="bg-white rounded-2xl shadow-sm p-6">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <p class="text-lg font-bold text-gray-800">{{ describeDevice(session) }}</p>
+                @if (session.current) {
+                  <span
+                    class="text-xs font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700"
+                  >
+                    Cet appareil
+                  </span>
+                }
+              </div>
+              @if (showIp && session.ip) {
+                <p class="text-sm text-gray-500 mt-1">{{ session.ip }}</p>
+              }
+              <p class="text-sm text-gray-500 mt-1">
+                Connecté le {{ session.signed_in_at | date: "dd/MM/yyyy 'à' HH:mm" }}
+              </p>
+            </div>
+            @if (!session.current) {
+              <button
+                type="button"
+                (click)="askRevokeOne(session)"
+                class="px-4 py-2 rounded-xl text-sm font-medium text-red-600 border border-red-200 hover:bg-red-50"
+              >
+                Déconnecter
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+
+    <!-- Modale de confirmation -->
+    @if (confirmation(); as target) {
+      <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+        <div
+          appModalDialog
+          aria-labelledby="revoke-session-title"
+          [modalBusy]="isSubmitting()"
+          (modalClose)="closeConfirmation()"
+          class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl"
+        >
+          @if (target.kind === 'one') {
+            <h3 id="revoke-session-title" class="text-lg font-semibold text-gray-800 mb-2">
+              Déconnecter cet appareil
+            </h3>
+            <p class="text-gray-500 text-sm mb-6">
+              L'appareil « {{ describeDevice(target.session) }} » perdra son accès à l'expiration de
+              sa session en cours (15 minutes au plus).
+            </p>
+          } @else {
+            <h3 id="revoke-session-title" class="text-lg font-semibold text-gray-800 mb-2">
+              Déconnecter les autres appareils
+            </h3>
+            <p class="text-gray-500 text-sm mb-6">
+              Ces appareils perdront leur accès à l'expiration de leur session en cours (15 minutes
+              au plus).
+            </p>
+          }
+          <div class="flex justify-end gap-3">
+            <button
+              type="button"
+              data-autofocus
+              [disabled]="isSubmitting()"
+              (click)="closeConfirmation()"
+              class="px-4 py-2 rounded-xl text-sm font-medium text-gray-700 border hover:bg-gray-50 disabled:opacity-50"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              [disabled]="isSubmitting()"
+              (click)="confirmRevoke()"
+              class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
+            >
+              Confirmer
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+</main>

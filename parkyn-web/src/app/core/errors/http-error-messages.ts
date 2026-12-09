@@ -22,7 +22,10 @@ export type HttpAction =
   | 'delete-user'
   | 'search-vehicles'
   | 'search-drivers'
-  | 'search-agents';
+  | 'search-agents'
+  | 'load-sessions'
+  | 'revoke-session'
+  | 'revoke-other-sessions';
 
 const GENERIC_MESSAGE = 'Une erreur est survenue';
 const GENERIC_400_MESSAGE =
@@ -33,6 +36,7 @@ const NOT_FOUND_MESSAGE = 'Introuvable ou accès refusé.';
 export const WRITE_DENIED_MESSAGE = 'Action impossible : élément introuvable ou accès refusé.';
 // Création : pas de ressource existante, donc pas de « introuvable »
 export const CREATE_DENIED_MESSAGE = 'Création impossible : accès refusé.';
+const LOAD_SESSIONS_MESSAGE = 'Impossible de charger vos sessions.';
 
 // Source unique : action puis statut puis texte (alimente le message et le contexte HTTP)
 const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
@@ -95,6 +99,10 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
     422: "Ce changement de statut n'est pas possible dans l'état actuel du véhicule.",
   },
   'update-user': {},
+  // Panne du serveur : l'écran affiche son propre message à la place du toast global
+  'load-sessions': { 500: LOAD_SESSIONS_MESSAGE, 503: LOAD_SESSIONS_MESSAGE },
+  'revoke-session': { 403: WRITE_DENIED_MESSAGE, 404: WRITE_DENIED_MESSAGE },
+  'revoke-other-sessions': { 403: WRITE_DENIED_MESSAGE },
   'delete-user': {
     403: WRITE_DENIED_MESSAGE,
     404: WRITE_DENIED_MESSAGE,
