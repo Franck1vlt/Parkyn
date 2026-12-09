@@ -153,4 +153,5 @@ participant BDD
 - Accès : `isAuthenticated()`, comme `/auth/me` et `/auth/logout` : chacun gère ses propres sessions, quel que soit son rôle (exception assumée à la règle « une permission par endpoint », voir ADR-0002).
 - User agent et IP affichés : ceux du dernier refresh de l'appareil (chaque refresh crée la session suivante de la famille). `last_used_at` n'est pas utilisée.
 - Désactivation d'un compte (`DELETE /users/{id}` ou `PATCH` avec `active: false`) : toutes ses sessions sont révoquées immédiatement.
+- Page front (D4) : `/profile/sessions` (`AuthGuard` seul) appelle ces trois endpoints : une carte par appareil, pas de bouton sur l'appareil courant (`current`), confirmation avant chaque révocation, IP affichée seulement en développement.
 - Délai d'invalidation : une session révoquée ne peut plus faire de refresh, mais son access token reste valide jusqu'à son expiration (15 min au plus). Seule la désactivation coupe tout de suite (`isEnabled()` dans `JwtAuthFilter`). Vérification d'un `sid` à chaque requête : évolution future (ADR-0001).

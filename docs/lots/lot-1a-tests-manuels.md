@@ -2,7 +2,29 @@
 
 Prérequis : `docker compose up -d --build`, puis `docker compose restart nginx` après une reconstruction de l'API. Application sur http://localhost. Ouvrir les outils du navigateur (F12, onglet Network).
 
-## F6 : guards par permission
+## F7 : page « Mes sessions »
+
+Deux navigateurs (ou appareils) connectés au même compte, A et B. Page `/profile/sessions`. Après chaque `docker compose start api`, faire `docker compose restart nginx`.
+
+1. Dans A, ouvrir `/profile/sessions`.
+   Attendu : une carte par appareil, libellés lisibles (« Windows · Chrome », etc.), date « Connecté le » ; badge « Cet appareil » sur la carte de A.
+2. Observer la carte de A.
+   Attendu : aucun bouton de révocation sur l'appareil courant.
+3. Dans A, cliquer sur le bouton de révocation de la carte de B.
+   Attendu : modale de confirmation.
+4. Cliquer sur « Annuler », puis rouvrir et appuyer sur Escape.
+   Attendu : la modale se ferme, rien n'est révoqué, le focus revient sur le bouton qui l'a ouverte.
+5. Rouvrir, vérifier le focus à l'ouverture, puis confirmer.
+   Attendu : focus dans la modale ; la carte de B disparaît. Dans B, la session est coupée au plus tard dans les 15 minutes (durée de l'access token), puis redirection vers `/login`.
+6. Reconnecter B, puis dans A cliquer sur « Déconnecter les autres appareils » et confirmer.
+   Attendu : confirmation demandée ; seule la carte de A reste. B est déconnecté dans les 15 minutes au plus.
+7. En développement (`npm start`), observer les cartes.
+   Attendu : l'adresse IP est visible sur chaque carte.
+8. Avec un build de production, observer les cartes.
+   Attendu : aucune adresse IP affichée (affichage seulement : l'API l'envoie toujours).
+9. `docker compose stop api`, puis recharger `/profile/sessions`.
+   Attendu : encart d'erreur en ligne à la place de la liste ; toast « Serveur injoignable » (doublon connu, voir « reste à faire »). Relancer ensuite l'API et nginx.
+
 
 Trois comptes du même tenant : ADMIN, AGENT, DRIVER. Se connecter avec chacun tour à tour (se déconnecter entre deux).
 
