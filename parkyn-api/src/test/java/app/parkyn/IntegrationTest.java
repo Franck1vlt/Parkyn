@@ -5,6 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import org.junit.jupiter.api.Tag;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -17,6 +18,8 @@ import org.springframework.test.context.jdbc.Sql;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
+// Profil Maven -Punit / -Pintegration : sépare les tests qui démarrent Docker des autres
+@Tag("integration")
 @SpringBootTest 
 @ActiveProfiles("test")
 @Import(TestcontainersConfig.class)

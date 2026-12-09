@@ -55,7 +55,7 @@
 ## Phase E : qualité
 
 - [x] E1 Tests d'intégration : Testcontainers PostgreSQL, `@IntegrationTest` / `@RepositoryTest`, isolation par `TRUNCATE`, tests de migrations et de repositories
-- [ ] E2 Documentation et CI. Front fait le 2026-12-09 (F5) : `parkyn-web/README.md` complété (commandes, Node 24 via `.nvmrc`, CI) ; job `frontend` de `.github/workflows/cicd.yml` : `npm ci`, `prettier --check .`, `npm test -- --watch=false`, `npm run build` (ajouté). Le build passe avec un avertissement de budget (bundle initial 536,55 kB pour 500 kB). Reste le backend (B8 : Surefire / Failsafe)
+- [ ] E2 Documentation et CI. Front fait le 2026-12-09 (F5) : `parkyn-web/README.md` complété (commandes, Node 24 via `.nvmrc`, CI) ; job `frontend` de `.github/workflows/cicd.yml` : `npm ci`, `prettier --check .`, `npm test -- --watch=false`, `npm run build` (ajouté). Le build passe avec un avertissement de budget (bundle initial 536,55 kB pour 500 kB). Backend fait le 2026-12-09 (B8) : profils Maven `unit` (`./mvnw test -Punit`, 13 tests sans Docker) et `integration` (`-Pintegration`, 717 tests) via `@Tag("integration")` sur `@IntegrationTest`, `@RepositoryTest` et `ErrorPageSecurityTest` ; sans profil, tous les tests (730) comme avant ; `cicd.yml` : bloc `concurrency` (annule l'exécution précédente de la même branche) et jobs `backend-unit` / `backend-integration`. Points notés : le job `backend` existant lance `./mvnw -B verify` (tous les tests), donc la CI exécute les tests d'intégration deux fois (à réduire plus tard, par exemple `verify -DskipTests`, décision de Franck) ; la CI GitHub n'a pas été exécutée ici, à vérifier au premier push (Docker sur `ubuntu-latest`)
 
 ## Travaux réalisés hors phases
 
