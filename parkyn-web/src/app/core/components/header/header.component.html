@@ -81,6 +81,7 @@
       >
         <button
           type="button"
+          data-testid="notifications-bell"
           (click)="toggleNotifications()"
           class="relative rounded-full p-1 text-gray-400 hover:text-white"
         >
@@ -88,6 +89,7 @@
           <span class="sr-only">View notifications</span>
           @if (unreadCount() > 0) {
             <span
+              data-testid="notifications-badge"
               class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full size-4 flex items-center justify-center"
               >{{ unreadCount() }}</span
             >
@@ -113,6 +115,7 @@
             class="absolute right-10 top-15 w-80 rounded-md bg-gray-800 py-1 outline -outline-offset-1 outline-white/10 z-50 max-h-80 overflow-y-auto"
           >
             <button
+              data-testid="notifications-mark-all"
               (click)="markAllAsRead()"
               class="block w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-white/5 border-b border-white/10"
             >
@@ -131,6 +134,7 @@
             </span>
             <a
               *ngFor="let notification of notifications()"
+              data-testid="notification-item"
               (click)="markAsRead(notification)"
               [class]="
                 notification.isRead
@@ -140,6 +144,7 @@
             >
               <span
                 *ngIf="!notification.isRead"
+                data-testid="notification-unread-dot"
                 class="mt-1.5 shrink-0 size-2 rounded-full bg-orange-400"
               ></span>
               <span [class]="notification.isRead ? 'ml-4' : ''">

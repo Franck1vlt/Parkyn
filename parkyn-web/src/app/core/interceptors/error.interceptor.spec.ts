@@ -9,7 +9,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from '../services/toast.service';
 import { ErrorInterceptor } from './error.interceptor';
-import { HANDLED_BY_SCREEN, HANDLED_STATUSES } from './error-handling';
+import { HANDLED_BY_SCREEN, HANDLED_STATUSES, QUIET_ERRORS } from './error-handling';
 
 describe('ErrorInterceptor', () => {
   const url = '/api/v1/a';
@@ -42,9 +42,15 @@ describe('ErrorInterceptor', () => {
   ): any[] {
     const errors: any[] = [];
     http.get(url, { context: options.context }).subscribe({ error: (e) => errors.push(e) });
-    httpMock
-      .expectOne(url)
-      .flush(options.body ?? null, { status, statusText: 'Error', headers: options.headers });
+    const request = httpMock.expectOne(url);
+    // Statut 0 : le serveur n'a pas répondu (erreur réseau)
+    if (status === 0) request.error(new ProgressEvent('error'));
+    else
+      request.flush(options.body ?? null, {
+        status,
+        statusText: 'Error',
+        headers: options.headers,
+      });
     return errors;
   }
 
@@ -77,18 +83,16 @@ describe('ErrorInterceptor', () => {
     expect(show).toHaveBeenCalledWith('Ressource introuvable');
   });
 
-  it('shows the server message on a 422 that has one', () => {
-    failWith(422, { body: { message: 'Plaque déjà utilisée' } });
+  // Un 422 non déclaré par l'écran affiche le toast générique, quel que soit le corps
+  it.each<[string, unknown]>([
+    ['an object with a message', { message: 'Plaque déjà utilisée' }],
+    ['a string', 'Plaque déjà utilisée'],
+    ['no body', undefined],
+  ])('shows the generic toast on a 422 with %s', (_label: string, body: unknown) => {
+    failWith(422, { body });
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Plaque déjà utilisée');
-  });
-
-  it('shows the default forbidden operation toast on a 422 without message', () => {
-    failWith(422);
-
-    expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Opération non autorisée');
+    expect(show).toHaveBeenCalledWith('Une erreur est survenue');
   });
 
   it.each([400, 409, 418])('shows the generic toast on a %i', (status) => {
@@ -96,6 +100,17 @@ describe('ErrorInterceptor', () => {
 
     expect(show).toHaveBeenCalledTimes(1);
     expect(show).toHaveBeenCalledWith('Une erreur est survenue');
+  });
+
+  // Le corps de la réponse de l'API n'est jamais affiché à l'utilisateur
+  it.each([400, 409, 418, 422, 500])('never displays the API body on a %i', (status: number) => {
+    failWith(status, { body: { message: 'SQL boom secret' } });
+    failWith(status, { body: 'SQL boom secret' });
+
+    expect(show).toHaveBeenCalledTimes(2);
+    show.mock.calls.forEach((call: unknown[]) => {
+      expect(JSON.stringify(call)).not.toContain('SQL boom secret');
+    });
   });
 
   // Les 401 sont gérés par AuthInterceptor et les écrans
@@ -199,6 +214,52 @@ describe('ErrorInterceptor', () => {
     expect(show).toHaveBeenCalledWith('Une erreur est survenue');
   });
 
+  // Rechargement périodique : une panne (0, 5xx) déjà signalée ne reproduit pas son toast
+  it.each([0, 500, 502, 504])(
+    'stays silent on a %i when the request is flagged quiet and rethrows it',
+    (status: number) => {
+      const context = new HttpContext().set(QUIET_ERRORS, true);
+
+      const errors = failWith(status, { context });
+
+      expect(show).not.toHaveBeenCalled();
+      expect(errors).toHaveLength(1);
+      expect(errors[0].status).toBe(status);
+    },
+  );
+
+  // Les autres statuts gardent leur toast même sur une requête silencieuse
+  it.each<[number, string]>([
+    [400, 'Une erreur est survenue'],
+    [403, 'Accès refusé'],
+    [404, 'Ressource introuvable'],
+  ])('still toasts a %i on a request flagged quiet', (status: number, message: string) => {
+    const context = new HttpContext().set(QUIET_ERRORS, true);
+
+    failWith(status, { context });
+
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith(message);
+  });
+
+  it('still toasts the countdown on a 429 on a request flagged quiet', () => {
+    const context = new HttpContext().set(QUIET_ERRORS, true);
+
+    failWith(429, { headers: { 'Retry-After': '30' }, context });
+
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith('Trop de tentatives, réessayez dans 30 secondes');
+  });
+
+  it('is not quiet by default', () => {
+    expect(new HttpContext().get(QUIET_ERRORS)).toBe(false);
+
+    failWith(0);
+
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith('Serveur injoignable');
+  });
+
   describe('request id', () => {
     const serverError = 'Erreur serveur interne';
 
@@ -207,7 +268,7 @@ describe('ErrorInterceptor', () => {
       [400, 'Une erreur est survenue'],
       [403, 'Accès refusé'],
       [404, 'Ressource introuvable'],
-      [422, 'Opération non autorisée'],
+      [422, 'Une erreur est survenue'],
       [500, serverError],
     ])('passes the request id to the toast on a %i', (status, message) => {
       failWith(status, { headers: { 'X-Request-Id': 'abc12345' } });

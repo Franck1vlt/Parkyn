@@ -1,4 +1,6 @@
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, OnInit, signal } from '@angular/core';
+import { QUIET_ERRORS } from '../../interceptors/error-handling';
 import { AuthService } from '../../services/auth.service';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
@@ -25,8 +27,8 @@ export class HeaderComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.loadNotifications();
-    const refreshTimer = setInterval(() => this.loadNotifications(), 120000);
+    this.loadAutomatically();
+    const refreshTimer = setInterval(() => this.loadAutomatically(), 120000);
     // Arrête le rechargement périodique quand le header est détruit
     this.destroyRef.onDestroy(() => clearInterval(refreshTimer));
   }
@@ -55,20 +57,39 @@ export class HeaderComponent implements OnInit {
 
   unreadCount = computed(() => this.notifications().filter((n) => !n.isRead).length);
 
+  // Chargement initial et périodique : suspendu après un 403
+  private loadAutomatically() {
+    if (!this.notificationService.isLoadingStopped()) this.loadNotifications();
+  }
+
   loadNotifications() {
-    this.notificationService.getUserNotifications().subscribe({
+    // Panne déjà signalée : l'intercepteur ne toaste plus les 0 et 5xx
+    const context = new HttpContext().set(
+      QUIET_ERRORS,
+      this.notificationService.isOutageReported(),
+    );
+    this.notificationService.getUserNotifications(context).subscribe({
       next: (n) => {
         this.notifications.set(n);
         this.notificationsLoadFailed.set(false);
+        this.notificationService.markSuccess();
       },
-      // Le toast d'erreur est géré par l'intercepteur : on garde seulement l'état d'échec
-      error: () => this.notificationsLoadFailed.set(true),
+      // Le toast d'erreur est géré par l'intercepteur : on garde l'état d'échec et on mémorise la cause
+      error: (error: HttpErrorResponse) => {
+        this.notificationsLoadFailed.set(true);
+        if (error.status === 0 || error.status >= 500) {
+          this.notificationService.markOutage();
+        } else if (error.status === 403) {
+          this.notificationService.stopLoading();
+        }
+      },
     });
   }
 
   toggleNotifications() {
     this.isNotificationsOpen.set(!this.isNotificationsOpen());
     if (this.isNotificationsOpen()) {
+      // La réouverture du menu retente un chargement, même après un 403
       this.loadNotifications();
     }
   }

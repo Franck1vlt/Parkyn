@@ -16,6 +16,7 @@ import {
 } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { HANDLED_BY_SCREEN, HANDLED_STATUSES } from '../interceptors/error-handling';
+import { NotificationService } from './notifications.service';
 
 export type Role = 'ADMIN' | 'AGENT' | 'DRIVER';
 
@@ -53,6 +54,7 @@ export class AuthService {
   constructor(
     private http: HttpClient,
     private router: Router,
+    private notificationService: NotificationService,
   ) {
     this.http = http;
     this.router = router;
@@ -204,5 +206,7 @@ export class AuthService {
   private clearLocalSession(): void {
     this.accessToken.set(null);
     this.currentUserSubject.next(null);
+    // Les états partagés des notifications ne survivent pas à la session
+    this.notificationService.reset();
   }
 }

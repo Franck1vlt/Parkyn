@@ -2,7 +2,12 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { ToastService } from '../services/toast.service';
-import { HANDLED_BY_SCREEN, HANDLED_STATUSES, tooManyRequestsMessage } from './error-handling';
+import {
+  HANDLED_BY_SCREEN,
+  HANDLED_STATUSES,
+  QUIET_ERRORS,
+  tooManyRequestsMessage,
+} from './error-handling';
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 
@@ -13,7 +18,10 @@ export const ErrorInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: HttpErrorResponse) => {
       // Statut listé par l'écran : il l'affiche lui-même, pas de toast
       const handled = req.context.get(HANDLED_STATUSES).includes(error.status);
-      const message = handled ? null : toastMessage(error, req.context.get(HANDLED_BY_SCREEN));
+      // Panne (0, 5xx) déjà signalée : une requête silencieuse ne la toaste pas à nouveau
+      const quiet = req.context.get(QUIET_ERRORS) && (error.status === 0 || error.status >= 500);
+      const message =
+        handled || quiet ? null : toastMessage(error, req.context.get(HANDLED_BY_SCREEN));
       if (message) {
         // 429 et statut 0 : jamais de référence (l'appel garde un seul argument)
         const requestId = error.status === 429 || error.status === 0 ? null : requestIdOf(error);
@@ -39,6 +47,5 @@ function toastMessage(error: HttpErrorResponse, handledByScreen: boolean): strin
   if (error.status >= 500) return 'Erreur serveur interne';
   if (error.status === 403) return 'Accès refusé';
   if (error.status === 404) return 'Ressource introuvable';
-  if (error.status === 422) return error.error?.message ?? 'Opération non autorisée';
   return 'Une erreur est survenue';
 }
