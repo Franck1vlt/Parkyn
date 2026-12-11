@@ -402,6 +402,43 @@ class TenantIsolationTest {
             "SELECT DISTINCT tenant_id FROM notifications WHERE reservation_id = ?", UUID.class, endingB));
     }
 
+    // Même traitement planifié pour les réservations en attente : chaque tenant a la sienne
+    @Test
+    void onHoldNotificationsStayInReservationTenant() {
+        UUID waitingA = insertOnHoldReservation(TENANT_A, vehicleA, driverA, agentA);
+        UUID waitingB = insertOnHoldReservation(TENANT_B, vehicleB, driverB, agentB);
+
+        notificationService.checkOnHold();
+
+        assertEquals(Set.of(adminA.getId(), agentA.getId()), notifiedUsersOf(waitingA));
+        assertEquals(Set.of(adminB.getId(), agentB.getId()), notifiedUsersOf(waitingB));
+        assertEquals(List.of(TENANT_A), jdbc.queryForList(
+            "SELECT DISTINCT tenant_id FROM notifications WHERE reservation_id = ?", UUID.class, waitingA));
+        assertEquals(List.of(TENANT_B), jdbc.queryForList(
+            "SELECT DISTINCT tenant_id FROM notifications WHERE reservation_id = ?", UUID.class, waitingB));
+        assertEquals(4, jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notifications WHERE type = 'RESERVATION_ON_HOLD'", Integer.class));
+    }
+
+    // Annulation par l'API : l'avis part aux seuls agents et administrateurs de B, rien ne change chez A
+    @Test
+    void cancellationNoticeStaysInReservationTenant() throws Exception {
+        mockMvc.perform(post("/api/v1/reservations/" + reservationB + "/cancel")
+                .header(HttpHeaders.AUTHORIZATION, bearer(agentB)))
+            .andExpect(status().isOk());
+
+        assertEquals(Set.of(adminB.getId(), agentB.getId()), notifiedUsersOf(reservationB));
+        assertEquals(List.of(TENANT_B), jdbc.queryForList(
+            "SELECT DISTINCT tenant_id FROM notifications WHERE reservation_id = ?", UUID.class, reservationB));
+        assertEquals(List.of("RESERVATION_CANCELLED"), jdbc.queryForList(
+            "SELECT DISTINCT type FROM notifications WHERE reservation_id = ?", String.class, reservationB));
+        assertEquals(0, jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notifications WHERE type = 'RESERVATION_CANCELLED' AND tenant_id = ?",
+            Integer.class, TENANT_A));
+        assertEquals(1, jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notifications WHERE reservation_id = ?", Integer.class, reservationA));
+    }
+
     // --- Connexion et inscription : hors de tout tenant, puis rattachement ---
 
     // La connexion cherche l'email dans tous les tenants ; la session obtenue est ensuite limitée à B
@@ -499,6 +536,13 @@ class TenantIsolationTest {
             "INSERT INTO reservations (tenant_id, vehicle_id, driver_id, agent_id, start_date, end_date, "
                 + "condition_before, mileage_start) VALUES (?, ?, ?, ?, ?, ?, 'GOOD', ?) RETURNING id",
             UUID.class, tenantId, vehicleId, driver.getId(), agent.getId(), start, end, MILEAGE);
+    }
+
+    // Réservation en attente : une précédente est remise et pas retournée, la nôtre a dépassé son rendez-vous
+    private UUID insertOnHoldReservation(UUID tenantId, UUID vehicleId, User driver, User agent) {
+        UUID late = insertReservation(tenantId, vehicleId, driver, agent, T0.minusHours(3), T0.minusHours(1));
+        jdbc.update("UPDATE reservations SET handed_over_at = start_date WHERE id = ?", late);
+        return insertReservation(tenantId, vehicleId, driver, agent, T0.minusMinutes(30), T0.plusHours(2));
     }
 
     private String reservationBody(UUID vehicleId, Map<String, Object> extra) throws Exception {
