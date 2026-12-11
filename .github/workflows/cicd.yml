@@ -22,7 +22,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - run: ./mvnw -B verify
+      # Les tests tournent dans backend-unit et backend-integration : ici, build et empaquetage seulement
+      - run: ./mvnw -B verify -DskipTests
 
   frontend:
     runs-on: ubuntu-latest
