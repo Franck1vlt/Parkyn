@@ -37,12 +37,12 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     SELECT p.code FROM User u
     JOIN u.roles r
     JOIN r.permissions p
-    WHERE u.id = :userId
+    WHERE u.id = :userId AND (r.tenantId IS NULL OR r.tenantId = u.tenantId)
     """)
     Set<String> findPermissionCodesByUserId(@Param("userId") UUID userId);
 
     // Admins actifs du tenant, verrouillés (SELECT ... FOR UPDATE) jusqu'à la fin de la transaction, triés par id
-    // pour que deux transactions les verrouillent dans le même ordre. Le IN évite DISTINCT, interdit avec FOR UPDATE.
+    // pour que deux transactions les verrouillent dans le même ordre. Un rôle compte s'il est système ou du tenant de l'utilisateur. Le IN évite DISTINCT, interdit avec FOR UPDATE.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
     SELECT u FROM User u
@@ -51,7 +51,7 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
         SELECT u2.id FROM User u2
         JOIN u2.roles r
         JOIN r.permissions p
-        WHERE p.code = :permissionCode)
+        WHERE p.code = :permissionCode AND (r.tenantId IS NULL OR r.tenantId = u2.tenantId))
     ORDER BY u.id
     """)
     List<User> findActiveHoldersForUpdate(@Param("tenantId") UUID tenantId,
