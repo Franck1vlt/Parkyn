@@ -6,8 +6,14 @@
       "Bash(git push:*)",
       "Bash(rm -rf:*)"
     ],
-    "allow": ["Read(./.env.example)"],
-    "ask": ["Bash(git commit:*)"]
+    "allow": [
+      "Read(./.env.example)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ]
   },
   "hooks": {
     "PreToolUse": [
