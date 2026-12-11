@@ -1,6 +1,5 @@
 package app.parkyn;
 
-import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,9 +15,7 @@ import app.parkyn.dto.LoginRequest;
 import app.parkyn.dto.LoginResponse;
 import app.parkyn.dto.UserRequest;
 import app.parkyn.dto.UserUpdateRequest;
-import app.parkyn.model.RefreshToken;
 import app.parkyn.model.User;
-import app.parkyn.repository.RefreshTokenRepository;
 import app.parkyn.repository.UserRepository;
 import app.parkyn.repository.VehicleRepository;
 
@@ -40,7 +37,6 @@ public class UserControllerTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired UserRepository userRepository;
     @Autowired PasswordEncoder passwordEncoder;
-    @Autowired RefreshTokenRepository refreshTokenRepository;
     @Autowired VehicleRepository vehicleRepository;
     @Autowired JdbcTemplate jdbcTemplate;
 
@@ -48,8 +44,6 @@ public class UserControllerTest {
     private static final String TEST_EMAIL2 = "test2@parkyn.app";
     private static final String TEST_EMAIL3 = "test3@parkyn.app";
     private static final String TEST_PASSWORD = "Password123!";
-    private String testRefreshToken;
-    private String testRefreshToken2;
     private UUID testAgentId;
     private UUID testAdminId;
     private UUID testDriverId;
@@ -64,20 +58,6 @@ public class UserControllerTest {
 
         User user2 = testUsers
             .create(TEST_EMAIL2, TEST_PASSWORD, User.Role.AGENT);
-
-        testRefreshToken = UUID.randomUUID().toString();
-        RefreshToken rt = new RefreshToken();
-        rt.setUser(user);
-        rt.setToken(testRefreshToken);
-        rt.setExpiresAt(OffsetDateTime.now().plusDays(1));
-        refreshTokenRepository.saveAndFlush(rt);
-
-        testRefreshToken2 = UUID.randomUUID().toString();
-        RefreshToken rt2 = new RefreshToken();
-        rt2.setUser(user2);
-        rt2.setToken(testRefreshToken2);
-        rt2.setExpiresAt(OffsetDateTime.now().plusDays(1));
-        refreshTokenRepository.saveAndFlush(rt2);
 
         testAgentId = user2.getId();
 

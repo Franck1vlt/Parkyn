@@ -57,7 +57,7 @@ erDiagram
     users {
         UUID id PK
         UUID tenant_id FK
-        VARCHAR email UK "unique sans tenir compte de la casse"
+        VARCHAR email UK "unique sans tenir compte de la casse (idx_users_email_lower seul depuis V21)"
         VARCHAR hashed_pwd "nom conservé, hash Argon2id ou BCrypt"
         VARCHAR status "PENDING_EMAIL_VERIFICATION, ACTIVE, DISABLED"
         VARCHAR role "TRANSITOIRE, supprimée au Contract"
@@ -102,7 +102,8 @@ Contraintes et index :
 - **Sessions :** index sur `(user_id, revoked_at)` et sur `family_id`.
 - **Rôles :** index inverse `(role_id, user_id)` sur `user_roles`, pour lister les utilisateurs d'un rôle.
 - **Sessions et tenant :** `tenant_id` ajouté en V18, `NOT NULL` sans `DEFAULT` (table jamais remplie avant), clé étrangère vers `tenants` sans cascade, index sur `tenant_id`.
-- **Anciennes sessions :** les lignes de `refresh_tokens` ne sont pas migrées. Les utilisateurs se reconnectent au déploiement, et la table est supprimée au Contract. Si des sessions existent en production au déploiement de C3 : cohabitation temporaire (voir la checklist du lot).
+- **Anciennes sessions :** les lignes de `refresh_tokens` ne sont pas migrées. Les utilisateurs se reconnectent au déploiement, et la table est supprimée par la V19 (Contract, irréversible : les anciens cookies ne sont plus reconnus, sauvegarde de la base avant déploiement). Si des sessions existent en production au déploiement de C3 : cohabitation temporaire (voir la checklist du lot).
+- **Contract (V19 à V22) :** plus de `DEFAULT` sur `users.status` ni sur `tenant_id` (`users`, `vehicles`, `reservations`, `notifications`), `NOT NULL` conservé (V20). La contrainte `users_email_key` est supprimée (V21) : seul `idx_users_email_lower` porte l'unicité de l'email. `vehicles.status` : `CHECK (status IN ('AVAILABLE','MAINTENANCE','RETIRED'))`, les véhicules `RESERVED` sont repassés en `AVAILABLE` (V22).
 
 # Ressources métier
 

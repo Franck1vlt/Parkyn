@@ -49,7 +49,7 @@ public class User implements UserDetails {
     @Column(name = "last_name", length = 80, nullable = false)
     private String lastName;
 
-    @Column(name = "email", length = 255, unique = true)
+    @Column(name = "email", length = 255)
     private String email;
 
     @Column(name = "hashed_pwd")

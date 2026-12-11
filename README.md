@@ -52,7 +52,7 @@ parkyn-api/
 ├── controller/         # Couche REST — endpoints, validation HTTP, @PreAuthorize
 ├── service/            # Couche métier — règles, logique applicative
 ├── repository/         # Couche données — Spring Data JPA + Specifications
-├── model/              # Entités JPA (User, Vehicle, Reservation, Notification, RefreshToken)
+├── model/              # Entités JPA (User, Vehicle, Reservation, Notification, UserSession)
 ├── dto/                # Objets de transfert (Request / Response records)
 ├── security/           # JWT filter, SecurityConfig, UserDetailsService
 └── resources/
@@ -142,18 +142,18 @@ users                       vehicles
 ├── last_name               ├── brand / model / year
 ├── email (unique)          ├── mileage_km
 ├── hashed_password         ├── condition (EXCELLENT|GOOD|FAIR|POOR)
-├── role (ADMIN|AGENT|DRIVER)├── status (AVAILABLE|RESERVED|MAINTENANCE|RETIRED)
+├── role (ADMIN|AGENT|DRIVER)├── status (AVAILABLE|MAINTENANCE|RETIRED)
 ├── is_active               ├── commissioned_at
 └── created_at              ├── deleted_at
                             └── created_at
 
-reservations                        refresh_tokens
-├── id (UUID PK)                    ├── id (UUID PK)
-├── vehicle_id → vehicles           ├── user_id → users
-├── driver_id → users               ├── token (unique)
-├── agent_id → users                ├── expires_at
-├── start_date / end_date           ├── revoked_at
-├── returned_at                     └── created_at
+reservations
+├── id (UUID PK)
+├── vehicle_id → vehicles
+├── driver_id → users
+├── agent_id → users
+├── start_date / end_date
+├── returned_at
 ├── condition_before / condition_after
 ├── mileage_start / mileage_end
 ├── damage_reported / damage_details
