@@ -2,7 +2,7 @@
 
 Deux sessions Claude Code travaillent en parallèle : une sur le **backend** (`parkyn-api/`), une sur le **frontend** (`parkyn-web/`). Chaque session ne coche et ne modifie que ses propres lignes (Edit ciblé, jamais de réécriture du fichier). Commits séparés : la session backend n'indexe que du backend, la session frontend que du frontend. Ne jamais pousser. Toute décision de sécurité est validée par Franck avant d'agir.
 
-Mise à jour : 2026-12-03
+Mise à jour : 2026-12-11 (backend du lot 1a clos : B1 à B11 faits, B7 étapes 2 et 6 hors lot)
 
 Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâche D2 (gestion des erreurs front) du lot 1a. Le « lot 4 » de Parkyn (rôles personnalisés, invitations de conducteurs, Row-Level Security) est un autre lot, hors du lot 1a.
 
