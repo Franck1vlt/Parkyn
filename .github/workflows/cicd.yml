@@ -23,6 +23,12 @@ jobs:
           java-version: "21"
           cache: maven
       # Les tests tournent dans backend-unit et backend-integration : ici, build et empaquetage seulement
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('parkyn-api/.mvn/wrapper/maven-wrapper.properties') }}
+      # Le wrapper télécharge Maven au premier appel : on réessaie si le réseau échoue
+      - run: for i in 1 2 3; do ./mvnw -B -v && break; sleep 15; done
       - run: ./mvnw -B verify -DskipTests
 
   frontend:
@@ -55,6 +61,11 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('parkyn-api/.mvn/wrapper/maven-wrapper.properties') }}
+      - run: for i in 1 2 3; do ./mvnw -B -v && break; sleep 15; done
       - run: ./mvnw -B test -Punit
 
   # Tests d'intégration (Testcontainers) : Docker est disponible sur ubuntu-latest
@@ -70,4 +81,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('parkyn-api/.mvn/wrapper/maven-wrapper.properties') }}
+      - run: for i in 1 2 3; do ./mvnw -B -v && break; sleep 15; done
       - run: ./mvnw -B test -Pintegration
