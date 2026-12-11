@@ -63,11 +63,29 @@ describe('UsersComponent error display', () => {
     vi.restoreAllMocks();
   });
 
-  // Le rôle doit être simulé avant le premier détect changes (ngOnInit charge la liste)
-  function start(isAdmin = true) {
-    vi.spyOn(AuthService.prototype, 'hasRole').mockReturnValue(isAdmin);
+  // Liste complète avec filtre de rôle : lecture de tous les profils et attribution des rôles
+  const LIST_PERMISSIONS = ['user:read:all', 'user:roles:assign'];
+  // Lecture seule des profils, sans attribution de rôle : liste des conducteurs
+  const DRIVERS_PERMISSIONS = ['user:read:all'];
+
+  // Les permissions doivent être simulées avant le premier detectChanges (ngOnInit charge la liste)
+  function start(permissions: string[] = LIST_PERMISSIONS) {
+    vi.spyOn(AuthService.prototype, 'hasPermission').mockImplementation((...asked: string[]) =>
+      asked.some((permission: string) => permissions.includes(permission)),
+    );
     fixture = TestBed.createComponent(UsersComponent);
     fixture.detectChanges();
+  }
+
+  // Referme toute requête de liste partie (utilisateurs ou conducteurs) et les renvoie
+  function flushLoads(body: object): HttpRequest<unknown>[] {
+    const loads = httpMock.match(
+      (r: HttpRequest<unknown>) =>
+        r.method === 'GET' && (r.url === usersUrl || r.url === driversUrl),
+    );
+    loads.forEach((load) => load.flush(body, { status: 200, statusText: 'OK' }));
+    fixture.detectChanges();
+    return loads.map((load) => load.request);
   }
 
   function host(): HTMLElement {
@@ -238,7 +256,7 @@ describe('UsersComponent error display', () => {
   ])(
     'shows the load error and no fake list when the drivers load fails with %i',
     (status, expectedToasts) => {
-      start(false);
+      start(DRIVERS_PERMISSIONS);
       const request = httpMock.expectOne(isDrivers);
       expect(request.request.context.get(HANDLED_STATUSES)).toContain(403);
       request.flush({ message: 'boom' }, { status, statusText: 'Status' });
@@ -259,13 +277,87 @@ describe('UsersComponent error display', () => {
 
   // Utilisateur non-admin : la liste des conducteurs se charge et s'affiche
   it('shows the drivers and the result count after a successful non-admin load', () => {
-    start(false);
+    start(DRIVERS_PERMISSIONS);
     answerDrivers(pageOf(3, 1));
 
     expect(dataRows()).toHaveLength(1);
     expect(host().textContent).toContain('3 résultats');
     expect(loadError()).toBeNull();
     expect(show).not.toHaveBeenCalled();
+  });
+
+  // Avec user:roles:assign : liste paginée sans filtre de rôle au premier chargement
+  it('loads the full list page 0 of size 10 without role for a profile who can assign roles', () => {
+    start(LIST_PERMISSIONS);
+
+    const sent = flushLoads(pageOf(3, 1));
+
+    expect(sent.map((request) => request.url)).toEqual([usersUrl]);
+    expect(sent[0].params.get('page')).toBe('0');
+    expect(sent[0].params.get('size')).toBe('10');
+    expect(sent[0].params.has('role')).toBe(false);
+    expect(dataRows()).toHaveLength(1);
+  });
+
+  it('shows the role filter with its four choices for a profile who can assign roles', () => {
+    start(LIST_PERMISSIONS);
+    flushLoads(pageOf(3, 1));
+
+    const select = host().querySelector<HTMLSelectElement>('select');
+
+    expect(select).not.toBeNull();
+    const choices = Array.from(select!.options).map((option) => [
+      option.textContent?.trim(),
+      option.value,
+    ]);
+    expect(choices).toEqual([
+      ['Tous', ''],
+      ['Admin', 'ADMIN'],
+      ['Agent', 'AGENT'],
+      ['Conducteur', 'DRIVER'],
+    ]);
+  });
+
+  it('sends the chosen role and goes back to page 0 when the filter changes', () => {
+    start(LIST_PERMISSIONS);
+    flushLoads(pageOf(25, 3));
+    expect(host().querySelector('select')).not.toBeNull();
+    buttonByText('Next')!.click();
+    flushLoads(pageOf(25, 3, 1));
+    expect(fixture.componentInstance.currentPage()).toBe(1);
+
+    changeFilter('AGENT');
+    const sent = flushLoads(pageOf(3, 1));
+
+    expect(sent.map((request) => request.url)).toEqual([usersUrl]);
+    expect(sent[0].params.get('role')).toBe('AGENT');
+    expect(sent[0].params.get('page')).toBe('0');
+    expect(fixture.componentInstance.currentPage()).toBe(0);
+  });
+
+  it('asks for page 1 of the full list when Next is clicked', () => {
+    start(LIST_PERMISSIONS);
+    flushLoads(pageOf(25, 3));
+
+    buttonByText('Next')!.click();
+    const sent = flushLoads(pageOf(25, 3, 1));
+
+    expect(sent.map((request) => request.url)).toEqual([usersUrl]);
+    expect(sent[0].params.get('page')).toBe('1');
+    expect(sent[0].params.get('size')).toBe('10');
+    expect(sent[0].params.has('role')).toBe(false);
+  });
+
+  // Lecture seule des profils : liste des conducteurs, sans filtre de rôle
+  it('loads the drivers and hides the role filter for a profile who cannot assign roles', () => {
+    start(DRIVERS_PERMISSIONS);
+
+    const sent = flushLoads(pageOf(3, 1));
+
+    expect(sent.map((request) => request.url)).toEqual([driversUrl]);
+    expect(sent[0].params.keys()).toEqual([]);
+    expect(host().querySelector('select')).toBeNull();
+    expect(dataRows()).toHaveLength(1);
   });
 });
 

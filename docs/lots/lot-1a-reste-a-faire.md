@@ -31,6 +31,7 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - [x] F6 D3 guards par permission (utilisateur authentifié mais non autorisé : page 404 ; session expirée ou révoquée : `/login`). Dépend de B1
 - [x] F7 D4 page « Mes sessions » (dépend de F6 pour le routage) : une carte par appareil (système et navigateur en clair, ex. « Windows · Chrome », « iOS · iPhone · Safari », « Android · Samsung Internet »), « Connecté le », badge « Cet appareil » ; pas d'adresse IP sur la page en production (visible seulement en développement, hors production) ; révocation appareil par appareil ou de tous les autres appareils, avec confirmation ; pas de bouton sur l'appareil courant (logout du menu) ; échec de chargement en ligne, toast si la révocation échoue
 - [x] F8 403 « Accès refusé » au premier chargement de `/login` : décision de Franck (option a) : `restoreSession()` n'appelle pas `POST /auth/refresh` quand le cookie `XSRF-TOKEN` est absent (aucune session ne peut exister)
+- [x] F9 Alignement front sur le Contract (fait le 2026-12-11, front seul, aucun changement d'API). T1 : mot de passe de `new-user` de 12 à 128 caractères, espaces seuls refusés (« Le mot de passe ne peut pas être composé uniquement d'espaces. »). T2 : `RESERVED` retiré du front (filtre et libellés des véhicules) ; les badges sont conservés et un statut inconnu s'affiche « Statut inconnu ». T3 : `hasRole` / `getRole` supprimés d'`AuthService` ; liste des utilisateurs complète seulement avec `user:roles:assign`, sinon `getDrivers` ; `new-user` : rôle prérempli `DRIVER` sans `user:roles:assign` ; profil : 6 cartes selon les permissions réelles (`vehicle:update`, `reservation:create:all`, `user:create`, `user:update`, `user:status:update`, `roles:manage`), l'AGENT en voit désormais 5. T4 : modale « Modifier » de `details-user` réparée (champs mot de passe retirés, `PATCH` des seuls champs modifiés, `400` en ligne ou en alerte, `403` / `404` en toast `WRITE_DENIED` avec redirection vers `/users` après un `404`, `409` « Cette modification est impossible dans l'état actuel de l'utilisateur. », accessibilité de dialogue, libellé « Rôle », rôle toujours en texte libre, prénom et nom requis, code mort du mot de passe retiré). Le tableau de bord n'est PAS modifié (voir « Hors lot 1a »). Suite front : 61 fichiers, 1409 tests verts, `prettier --check src` OK, `ng build` OK (avertissement de budget 547 kB pour 500 kB, déjà noté). Relecture : validé
 
 ## Décisions de Franck (D2-5, 2026-12-03)
 
@@ -50,7 +51,7 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 
 ## Constat F4 (2026-12-09)
 
-- Modale « Modifier » d'un utilisateur : elle lève « Cannot find control with name: 'password' » à l'ouverture (champs absents du formulaire). Laissée telle quelle (décision D2-5) : elle n'a donc ni attributs de dialogue ni test d'accessibilité. À réparer avec Q-S4
+- Modale « Modifier » d'un utilisateur : elle lève « Cannot find control with name: 'password' » à l'ouverture (champs absents du formulaire). Laissée telle quelle (décision D2-5) : elle n'a donc ni attributs de dialogue ni test d'accessibilité. À réparer avec Q-S4. Réparée le 2026-12-11 (F9, T4) : champs mot de passe retirés, attributs de dialogue et tests d'accessibilité ajoutés
 
 - Q7 (à confirmer par Franck) : X-Request-Id côté front conclu « fait » ; les toasts d'écran (textes d'action) n'affichent pas de référence, seul le toast de l'intercepteur global en affiche une
 
@@ -60,7 +61,7 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - Q2 : `/` reste derrière `AuthGuard` seul (le dashboard gère son 403) ; `/profile` : `AuthGuard` seul
 - Refus par `canMatch` (retombée sur `**` = page 404, URL inchangée) ; profil non chargé ou route sans permission déclarée = refus
 - UI niveau 1 seulement : liens du header et boutons « Ajouter / Nouveau »
-- Q8 : les usages restants de `hasRole` / `getRole` (`users`, `new-user`, `dashboard`, liste « permissions » du profil) et `User.Role` seront supprimés lors de l'étape Contract, avant la fin du lot 1a (à planifier avec B7)
+- Q8 : les usages restants de `hasRole` / `getRole` (`users`, `new-user`, `dashboard`, liste « permissions » du profil) et `User.Role` seront supprimés lors de l'étape Contract, avant la fin du lot 1a (à planifier avec B7). Fait le 2026-12-11 (F9) sauf le tableau de bord : `hasRole` / `getRole` sont supprimés, `users`, `new-user` et le profil lisent des permissions ; `DashboardComponent.isAdmin` lit encore `currentUser.role` (une variante par `dashboard:read:all` casse l'AGENT, 3 tests le démontrent), reporté « Hors lot 1a » ; `Role` reste en affichage tant que le backend l'expose
 
 ## Rappels backend (décision de Franck sur Q-S5)
 
@@ -90,7 +91,12 @@ Produit :
 
 ## Hors lot 1a (noté)
 
-- Budget du bundle initial dépassé : `npm run build` avertit (536,55 kB pour 500 kB), le build passe ; à traiter (découpage ou budget) hors lot 1a
+- Budget du bundle initial dépassé : `npm run build` avertit (536,55 kB pour 500 kB, 547 kB après F9), le build passe ; à traiter (découpage ou budget) hors lot 1a
+- Front (F9) : `DashboardComponent.isAdmin` lit encore `currentUser.role` ; une variante par `dashboard:read:all` casse l'AGENT (3 tests, démontré). À traiter plus tard : permission dédiée ou indicateur côté backend
+- Front (F9) : `UsersService.getDrivers` reste utilisé pour les profils sans `user:roles:assign` (liste des conducteurs seulement, sans pagination ni filtre)
+- Front (F9) : le rôle de la modale « Modifier » de `details-user` reste un champ texte libre ; un sélecteur est à décider (touche aux rôles : invariant 2)
+- Front (F9) : le mot de passe n'est pas modifiable depuis la modale « Modifier » (champs retirés) ; le backend l'accepte (B11), changement de mot de passe d'un tiers à décider avec le profil (`POST /me/password`)
+- Front (F9) : `Role` est conservé en affichage (libellés et couleurs) tant que le backend l'expose dans `UserResponse` et `/auth/me` ; retrait avec B7 étape 2, hors lot 1a
 
 - B7 étape 2 (hors lot 1a, décision de Franck 2026-12-11) : retirer `users.is_active` (encore en base et mappé dans `User` et `UserResponse`, une vingtaine de tests SQL l'utilisent ; dériver `isActive()` de `status`)
 - B7 étape 6 (hors lot 1a, décision de Franck 2026-12-11) : retirer `reservations.condition_before` / `mileage_start` / `agent_id`, les DTO de réservation, `DashboardService` et 5 méthodes de `ReservationRepository` ; décision produit préalable : que remplace `agent_id` dans le tableau de bord ?

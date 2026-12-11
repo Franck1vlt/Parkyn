@@ -1,6 +1,6 @@
 # Textes des toasts et messages d'erreur (front)
 
-Mise à jour : 2026-12-09. À relire par Franck : corriger directement la colonne « Texte affiché », le code suivra.
+Mise à jour : 2026-12-11 (F9 : `update-user`, « Statut inconnu », textes de mot de passe, prénom et nom). À relire par Franck : corriger directement la colonne « Texte affiché », le code suivra.
 
 Source : `parkyn-web/src/app/core/errors/http-error-messages.ts` (action, statut, texte) et `parkyn-web/src/app/core/interceptors/error.interceptor.ts` (statuts sans texte d'action). Le corps de la réponse de l'API n'est jamais affiché.
 
@@ -48,7 +48,9 @@ Un statut absent du tableau n'est pas géré par l'écran : l'intercepteur globa
 | `delete-vehicle` | 409 | Ce véhicule a des réservations à venir ou en cours : annulez-les avant de le supprimer. |
 | `delete-user` | 403, 404 | Action impossible : élément introuvable ou accès refusé. |
 | `delete-user` | 409 | Cette action est impossible dans l'état actuel de l'utilisateur. |
-| `update-user` | aucun | Aucun texte (modale « Modifier » laissée telle quelle, voir `lot-1a-reste-a-faire.md`). |
+| `update-user` | 400 | Les informations de l'utilisateur n'ont pas pu être validées. (en ligne dans la modale, jamais en toast ; affiché en alerte seulement si le corps du 400 est illisible) |
+| `update-user` | 403, 404 | Action impossible : élément introuvable ou accès refusé. (après un 404, redirection vers `/users`) |
+| `update-user` | 409 | Cette modification est impossible dans l'état actuel de l'utilisateur. (modale laissée ouverte) |
 
 Point à relire : le 409 de `delete-user` est volontairement vague. Depuis B9, l'API renvoie « Vous ne pouvez pas désactiver votre propre compte », mais le front n'affiche jamais le corps de l'API (ADR-0005).
 
@@ -75,3 +77,9 @@ Un 0 ou un 5xx d'une requête « silencieuse » (rechargement des notifications 
 | Listes de sélection, recherche sans résultat | **Aucun résultat.** (NOUVEAU, à valider par Franck) |
 | Listes de sélection, recherche en cours | Recherche... |
 | Menu des notifications, échec | Impossible de charger les notifications. |
+| Véhicule, statut inconnu de l'API (badge) | **Statut inconnu** (NOUVEAU, F9 ; la valeur brute n'est jamais affichée) |
+| Création d'utilisateur, mot de passe absent | **Le mot de passe est obligatoire.** (NOUVEAU, F9) |
+| Création d'utilisateur, mot de passe trop court ou trop long | 12 caractères minimum. / 128 caractères maximum. |
+| Création d'utilisateur, mot de passe d'espaces seuls | Le mot de passe ne peut pas être composé uniquement d'espaces. |
+| Modale « Modifier » d'un utilisateur, prénom vide | **Le prénom est obligatoire.** (NOUVEAU, F9) |
+| Modale « Modifier » d'un utilisateur, nom vide | **Le nom est obligatoire.** (NOUVEAU, F9) |

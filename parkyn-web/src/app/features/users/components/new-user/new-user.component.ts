@@ -10,6 +10,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { notBlank } from '../../../../auth/validators/register-validators';
 import { UsersService } from '../../../../core/services/users.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -55,14 +56,18 @@ export class NewUserComponent {
         firstname: ['', Validators.required],
         lastname: ['', Validators.required],
         email: ['', [Validators.required, Validators.email]],
-        password: ['', Validators.required],
+        password: [
+          '',
+          [Validators.required, notBlank, Validators.minLength(12), Validators.maxLength(128)],
+        ],
         confirmPassword: ['', Validators.required],
         role: ['', Validators.required],
       },
       { validators: this.passwordMatchValidator },
     );
 
-    if (!this.isAdmin) {
+    // Sans droit d'attribution des rôles, le nouvel utilisateur est forcément conducteur
+    if (!this.auth.hasPermission('user:roles:assign')) {
       this.userForm.get('role')?.setValue('DRIVER');
     }
 
@@ -144,7 +149,21 @@ export class NewUserComponent {
     return password === confirm ? null : { passwordMismatch: true };
   }
 
-  get isAdmin(): boolean {
-    return this.auth.hasRole('ADMIN');
+  // Messages du mot de passe : erreurs serveur, sinon erreur locale après blur
+  passwordMessages(): string[] {
+    const server = this.fieldErrors('password');
+    if (server.length) return server;
+
+    const control = this.userForm.get('password')!;
+    if (!control.touched) return [];
+
+    const errors = control.errors;
+    if (!errors) return [];
+    if (errors['required']) return ['Le mot de passe est obligatoire.'];
+    // Les espaces seuls l'emportent sur la longueur
+    if (errors['blank']) return ["Le mot de passe ne peut pas être composé uniquement d'espaces."];
+    if (errors['maxlength']) return [`${errors['maxlength'].requiredLength} caractères maximum.`];
+    if (errors['minlength']) return [`${errors['minlength'].requiredLength} caractères minimum.`];
+    return [];
   }
 }

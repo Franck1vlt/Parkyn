@@ -209,7 +209,7 @@ Modales au clavier (remise des clés, modification de véhicule, annulation) :
 11. Lancer l'envoi (API arrêtée ou lente) et appuyer sur Escape pendant l'envoi.
     Attendu : la modale ne se ferme pas.
 12. Avec un lecteur d'écran si possible (NVDA) : à l'ouverture, annonce d'une boîte de dialogue ; le contenu derrière n'est pas lu (`aria-modal`).
-13. Modale « Modifier » d'un utilisateur : non vérifiée (cassée, laissée telle quelle, voir Q-S4).
+13. Modale « Modifier » d'un utilisateur : réparée en F9, voir la section « F9 ».
 
 Menus de sélection au clavier (`/reservations/new` : véhicule, conducteur, agent) :
 
@@ -220,3 +220,68 @@ Menus de sélection au clavier (`/reservations/new` : véhicule, conducteur, age
 16. Avec un lecteur d'écran si possible : le champ est annoncé comme liste déroulante avec saisie, l'option active est annoncée à chaque flèche, « Recherche... », « Aucun résultat. » et « Recherche impossible. Réessayez. » sont annoncés.
 17. Taper un texte qui ne correspond à rien.
     Attendu : « Aucun résultat. » sous le champ (texte NOUVEAU, à valider par Franck).
+
+## F9 : alignement sur le Contract (mot de passe, statuts, permissions, modale « Modifier »)
+
+Trois comptes du même tenant : ADMIN, AGENT, DRIVER, plus un utilisateur sans importance (ni vous-même, ni le dernier admin). Après chaque `docker compose start api`, faire `docker compose restart nginx`.
+
+Création d'utilisateur (`/users/new`, en ADMIN) :
+
+1. Saisir un mot de passe de 11 caractères, puis quitter le champ.
+   Attendu : « 12 caractères minimum. » sous le champ, bouton de création inactif.
+2. Saisir 12 espaces, puis quitter le champ.
+   Attendu : « Le mot de passe ne peut pas être composé uniquement d'espaces. » ; aucun appel `POST /users` dans l'onglet Network.
+3. Saisir 129 caractères.
+   Attendu : « 128 caractères maximum. ».
+4. Vider le champ puis le quitter.
+   Attendu : « Le mot de passe est obligatoire. ».
+5. Saisir 12 caractères valides, confirmer, remplir le reste, valider.
+   Attendu : redirection vers `/users`, le nouvel utilisateur est dans la liste.
+6. Ouvrir `/users/new` en ADMIN, puis en AGENT.
+   Attendu : ADMIN, le champ rôle est vide et à choisir ; AGENT, le rôle est prérempli « DRIVER » (permission `user:roles:assign` absente).
+
+Véhicules :
+
+7. Ouvrir `/vehicles` et déplier le filtre de statut.
+   Attendu : aucune option « Réservé » ; les autres statuts et leurs badges sont inchangés.
+8. Si possible (base de test), passer un véhicule à un statut inconnu de l'API.
+   Attendu : badge neutre « Statut inconnu », jamais la valeur brute. Sinon, couvert par les tests.
+
+Liste des utilisateurs (`/users`) :
+
+9. En ADMIN : ouvrir la liste.
+   Attendu : la liste complète (ADMIN, AGENT, DRIVER) avec pagination ; le filtre de rôle est présent et fonctionne.
+10. En AGENT : ouvrir la liste.
+    Attendu : conducteurs seulement, pas de filtre de rôle ; aucun toast.
+
+Profil (`/profile`) :
+
+11. En ADMIN : observer les cartes.
+    Attendu : 6 cartes.
+12. En AGENT : observer les cartes.
+    Attendu : 5 cartes (celle de la gestion des rôles, `roles:manage`, disparaît).
+13. En DRIVER : observer les cartes.
+    Attendu : la page s'affiche sans erreur ; seules les cartes dont la permission est détenue sont actives (`reservation:create:all`, `user:create`, etc. ne sont pas accordées au DRIVER). À noter si une carte ne correspond pas aux permissions de `GET /auth/me`.
+
+Modale « Modifier » (`/users/<id>`, en ADMIN) :
+
+14. Cliquer sur « Modifier ».
+    Attendu : la modale s'ouvre sans erreur dans la console (plus de « Cannot find control with name: 'password' ») ; champs Prénom, Nom, Email, Rôle préremplis ; aucun champ mot de passe ; le focus est dans la modale.
+15. Modifier le seul prénom, valider.
+    Attendu : un seul `PATCH` dont le corps ne contient que `firstname` ; la modale se ferme, la page affiche le nouveau prénom.
+16. Valider sans rien modifier.
+    Attendu : la modale se ferme sans requête.
+17. Saisir l'email d'un autre utilisateur, valider.
+    Attendu (`409`) : toast « Cette modification est impossible dans l'état actuel de l'utilisateur. » ; modale ouverte, saisies conservées.
+18. Vider le prénom, quitter le champ, valider.
+    Attendu : « Le prénom est obligatoire. » sous le champ ; aucun `PATCH`. Même test pour le nom : « Le nom est obligatoire. ».
+19. Saisir un email invalide (ex. `abc`), valider.
+    Attendu (`400`) : message sous le champ email ; modale ouverte ; corriger le champ efface son message.
+20. `403` / `404` : difficiles à provoquer à la main (ils demandent une permission retirée ou un utilisateur disparu entre l'ouverture et l'envoi) ; couverts par les tests, à rejouer à la main si un jeu de données le permet.
+    Attendu : toast « Action impossible : élément introuvable ou accès refusé. » ; après un `404`, redirection vers `/users`.
+21. Cliquer sur « Annuler ».
+    Attendu : la modale se ferme, rien n'est modifié, le focus revient sur le bouton « Modifier ». Rouvrir : les champs sont ceux de l'utilisateur, pas les saisies abandonnées.
+22. Au clavier : ouvrir avec Entrée, Tab dans la modale, Escape.
+    Attendu : Tab reste dans la modale ; Escape ferme et rend le focus au bouton ; Escape ne ferme pas pendant l'envoi (API lente ou arrêtée).
+23. `docker compose stop api`, valider une modification.
+    Attendu : toast « Serveur injoignable », modale ouverte, saisie conservée.

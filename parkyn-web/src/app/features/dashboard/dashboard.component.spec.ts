@@ -75,17 +75,48 @@ describe('DashboardComponent error display', () => {
     vi.restoreAllMocks();
   });
 
-  // Le rôle vient de AuthService.currentUser (lu une seule fois) : à poser avant start()
-  function asRole(role: Role) {
+  // Permissions du catalogue pour chaque rôle (l'AGENT lit aussi tout le tableau de bord)
+  const ADMIN_PERMISSIONS = [
+    'dashboard:read:all',
+    'user:read:all',
+    'user:create',
+    'user:update',
+    'user:status:update',
+    'user:roles:assign',
+    'roles:manage',
+    'vehicle:read',
+    'vehicle:create',
+    'vehicle:update',
+    'reservation:read:all',
+  ];
+  const AGENT_PERMISSIONS = [
+    'dashboard:read:all',
+    'user:read:all',
+    'user:create',
+    'user:update',
+    'user:status:update',
+    'vehicle:read',
+    'vehicle:update',
+    'reservation:read:all',
+  ];
+  const CATALOG: Record<Role, string[]> = {
+    ADMIN: ADMIN_PERMISSIONS,
+    AGENT: AGENT_PERMISSIONS,
+    DRIVER: [],
+  };
+
+  // Profil chargé par le vrai AuthService (réponse de GET /auth/me) : à poser avant start()
+  function asRole(role: Role, permissions: string[] = CATALOG[role]) {
     const user: CurrentUser = {
       id: 'u1',
       firstname: 'Ada',
       lastname: 'Lovelace',
       email: 'ada@example.com',
       role,
-      permissions: [],
+      permissions,
     };
-    vi.spyOn(AuthService.prototype, 'currentUser', 'get').mockReturnValue(user);
+    TestBed.inject(AuthService).currentUserDetails().subscribe();
+    httpMock.expectOne(`${environment.apiUrl}/auth/me`).flush(user);
   }
 
   function start() {
@@ -255,6 +286,40 @@ describe('DashboardComponent error display', () => {
     expect(stats.textContent).toContain('Total réservations');
     expect(stats.textContent).toContain('12');
     expect(stats.textContent).toContain('vs 4 le mois dernier');
+    expect(zone('Réservations par agent')).toBeNull();
+    expect(anyZoneError()).toBeNull();
+  });
+
+  // Le bloc affiché suit les données reçues : l'AGENT lit aussi le tableau de bord, sans le bloc des agents
+  it('shows the agents block and not the personal stats when the response carries the agents counts', () => {
+    asRole('ADMIN');
+    start();
+    answerDashboard(dashboardData(true));
+    answerVehicles(vehiclesPage([vehicle()]));
+
+    expect(zone('Réservations par agent')?.textContent).toContain('Ada Lovelace');
+    expect(zone('Mes statistiques')).toBeNull();
+  });
+
+  it('shows the personal stats and not the agents block for an agent allowed to read the whole dashboard', () => {
+    asRole('AGENT', AGENT_PERMISSIONS);
+    start();
+    answerDashboard(dashboardData(false));
+    answerVehicles(vehiclesPage([vehicle()]));
+
+    expect(zone('Mes statistiques')?.textContent).toContain('Total réservations');
+    expect(zone('Mes statistiques')?.textContent).toContain('12');
+    expect(zone('Réservations par agent')).toBeNull();
+  });
+
+  // Un conducteur sans aucune des deux données garde l'affichage actuel : statistiques vides, pas de bloc agents
+  it('keeps the personal stats block and hides the agents block when the response carries neither', () => {
+    asRole('DRIVER');
+    start();
+    answerDashboard({ ...dashboardData(true), reservationsByAgent: null, myStats: null });
+    answerVehicles(vehiclesPage([vehicle()]));
+
+    expect(zone('Mes statistiques')).not.toBeNull();
     expect(zone('Réservations par agent')).toBeNull();
     expect(anyZoneError()).toBeNull();
   });

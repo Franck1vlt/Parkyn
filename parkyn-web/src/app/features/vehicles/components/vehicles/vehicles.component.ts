@@ -86,23 +86,23 @@ export class VehiclesComponent implements OnInit {
   }
 
   getStatusLabel(status: VehicleStatus): string {
-    const labels: Record<VehicleStatus, string> = {
+    const labels: Record<string, string> = {
       AVAILABLE: 'Disponible',
-      RESERVED: 'Réservé',
       MAINTENANCE: 'Maintenance',
       RETIRED: 'Retiré',
     };
-    return labels[status];
+    // Statut inconnu de l'API : texte par défaut
+    return labels[status] ?? 'Statut inconnu';
   }
 
   getStatusClass(status: VehicleStatus): string {
-    const classes: Record<VehicleStatus, string> = {
+    const classes: Record<string, string> = {
       AVAILABLE: 'bg-green-100 text-green-700',
-      RESERVED: 'bg-blue-100 text-blue-700',
       MAINTENANCE: 'bg-orange-100 text-orange-700',
       RETIRED: 'bg-gray-100 text-gray-500',
     };
-    return classes[status];
+    // Statut inconnu : couleur neutre
+    return classes[status] ?? 'bg-gray-100 text-gray-500';
   }
 
   deleteVehicle(id: string) {

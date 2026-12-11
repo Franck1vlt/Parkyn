@@ -122,9 +122,7 @@ describe('AuthService', () => {
       const auth = createService();
 
       expect(auth.currentUser).toBeNull();
-      expect(auth.getRole()).toBeNull();
       expect(auth.getEmail()).toBeNull();
-      expect(auth.hasRole('DRIVER')).toBe(false);
     });
 
     // Supprime les trois anciennes clés au démarrage, sans toucher aux autres
@@ -492,7 +490,6 @@ describe('AuthService', () => {
       request.flush(null, { status: 204, statusText: 'No Content' });
 
       expect(auth.getAccessToken()).toBeNull();
-      expect(auth.getRole()).toBeNull();
       expect(auth.currentUser).toBeNull();
       expect(navigate).toHaveBeenCalledWith(['/login']);
     });
@@ -527,7 +524,6 @@ describe('AuthService', () => {
       const auth = createService();
 
       expect(auth.currentUser).toBeNull();
-      expect(auth.getRole()).toBeNull();
       expect(auth.getEmail()).toBeNull();
     });
 
@@ -543,28 +539,9 @@ describe('AuthService', () => {
       request.flush(driver);
 
       expect(emitted).toEqual([null, driver]);
-      expect(auth.getRole()).toBe('DRIVER');
+      expect(auth.currentUser?.role).toBe('DRIVER');
       expect(auth.getEmail()).toBe('jean@parkyn.app');
       expect(localStorage.length).toBe(0);
-    });
-  });
-
-  describe('hasRole', () => {
-    // Faux sans utilisateur
-    it('is false when nobody is signed in', () => {
-      const auth = createService();
-
-      expect(auth.hasRole('ADMIN', 'AGENT', 'DRIVER')).toBe(false);
-    });
-
-    // Vrai si le rôle figure parmi ceux demandés, faux sinon
-    it('matches only the roles asked for', () => {
-      const auth = createService();
-      loadProfile(auth);
-
-      expect(auth.hasRole('DRIVER')).toBe(true);
-      expect(auth.hasRole('ADMIN', 'DRIVER')).toBe(true);
-      expect(auth.hasRole('ADMIN', 'AGENT')).toBe(false);
     });
   });
 

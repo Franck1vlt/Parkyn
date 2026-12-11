@@ -105,159 +105,92 @@
     <!-- Modal de modification -->
     @if (showUpdateModal()) {
       <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
-          <h3 class="text-lg font-semibold text-gray-800 mb-2">Modifier l'utilisateur</h3>
+        <div
+          appModalDialog
+          aria-labelledby="update-user-title"
+          [modalBusy]="isSubmitting()"
+          (modalClose)="showUpdateModal.set(false)"
+          class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl"
+        >
+          <h3 id="update-user-title" class="text-lg font-semibold text-gray-800 mb-2">
+            Modifier l'utilisateur
+          </h3>
           <p class="text-gray-500 text-sm mb-6">
             Êtes-vous sûr de vouloir modifier cet utilisateur ?
           </p>
           <form [formGroup]="userUpdateForm" (ngSubmit)="onSubmit()">
+            @if (alertMessages().length) {
+              <div
+                role="alert"
+                data-testid="modal-alert"
+                class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
+                @for (message of alertMessages(); track $index) {
+                  <p>{{ message }}</p>
+                }
+              </div>
+            }
             <div class="grid grid-cols-2 gap-4 mb-6">
               <div>
-                <label class="block mb-1.5 text-sm font-medium text-gray-700">Prénom</label>
+                @let firstnameErrors = fieldMessages('firstname');
+                <label for="update-firstname" class="block mb-1.5 text-sm font-medium text-gray-700"
+                  >Prénom</label
+                >
                 <input
+                  id="update-firstname"
+                  data-autofocus
                   type="text"
                   formControlName="firstname"
+                  [attr.aria-invalid]="firstnameErrors.length > 0"
+                  [attr.aria-describedby]="firstnameErrors.length ? 'firstname-error' : null"
                   class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
+                <app-inline-error [id]="'firstname-error'" [messages]="firstnameErrors" />
               </div>
               <div>
-                <label class="block mb-1.5 text-sm font-medium text-gray-700">Nom</label>
+                @let lastnameErrors = fieldMessages('lastname');
+                <label for="update-lastname" class="block mb-1.5 text-sm font-medium text-gray-700"
+                  >Nom</label
+                >
                 <input
+                  id="update-lastname"
                   type="text"
                   formControlName="lastname"
+                  [attr.aria-invalid]="lastnameErrors.length > 0"
+                  [attr.aria-describedby]="lastnameErrors.length ? 'lastname-error' : null"
                   class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
+                <app-inline-error [id]="'lastname-error'" [messages]="lastnameErrors" />
               </div>
               <div>
-                <label class="block mb-1.5 text-sm font-medium text-gray-700">Email</label>
+                @let emailErrors = fieldMessages('email');
+                <label for="update-email" class="block mb-1.5 text-sm font-medium text-gray-700"
+                  >Email</label
+                >
                 <input
+                  id="update-email"
                   type="email"
                   formControlName="email"
+                  [attr.aria-invalid]="emailErrors.length > 0"
+                  [attr.aria-describedby]="emailErrors.length ? 'email-error' : null"
                   class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
+                <app-inline-error [id]="'email-error'" [messages]="emailErrors" />
               </div>
               <div>
-                <label class="block mb-1.5 text-sm font-medium text-gray-700">Role</label>
+                @let roleErrors = fieldMessages('role');
+                <label for="update-role" class="block mb-1.5 text-sm font-medium text-gray-700"
+                  >Rôle</label
+                >
                 <input
+                  id="update-role"
                   type="text"
                   formControlName="role"
+                  [attr.aria-invalid]="roleErrors.length > 0"
+                  [attr.aria-describedby]="roleErrors.length ? 'role-error' : null"
                   class="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
-              </div>
-
-              <hr class="col-span-2 border-gray-200 my-2" />
-
-              <div class="col-span-2">
-                <label class="block mb-1.5 text-sm font-medium text-gray-700"
-                  >Modifier le mot de passe</label
-                >
-                <div class="relative">
-                  <input
-                    [type]="showPassword ? 'text' : 'password'"
-                    formControlName="password"
-                    class="w-full px-3 py-2.5 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  />
-                  <button
-                    type="button"
-                    (click)="showPassword = !showPassword"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  >
-                    @if (showPassword) {
-                      <!-- eye-slash -->
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke-width="1.5"
-                        stroke="currentColor"
-                        class="size-5"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88"
-                        />
-                      </svg>
-                    } @else {
-                      <!-- eye -->
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke-width="1.5"
-                        stroke="currentColor"
-                        class="size-5"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"
-                        />
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
-                        />
-                      </svg>
-                    }
-                  </button>
-                </div>
-              </div>
-              <div class="col-span-2">
-                <label class="block mb-1.5 text-sm font-medium text-gray-700"
-                  >Confirmer le mot de passe</label
-                >
-                <div class="relative">
-                  <input
-                    [type]="showConfirmPassword ? 'text' : 'password'"
-                    formControlName="confirmPassword"
-                    class="w-full px-3 py-2.5 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  />
-                  <button
-                    type="button"
-                    (click)="showConfirmPassword = !showConfirmPassword"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  >
-                    @if (showConfirmPassword) {
-                      <!-- eye-slash -->
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke-width="1.5"
-                        stroke="currentColor"
-                        class="size-5"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88"
-                        />
-                      </svg>
-                    } @else {
-                      <!-- eye -->
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke-width="1.5"
-                        stroke="currentColor"
-                        class="size-5"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"
-                        />
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
-                        />
-                      </svg>
-                    }
-                  </button>
-                </div>
+                <app-inline-error [id]="'role-error'" [messages]="roleErrors" />
               </div>
             </div>
 
@@ -271,7 +204,8 @@
               </button>
               <button
                 type="submit"
-                class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-green-500 hover:bg-green-600"
+                [disabled]="isSubmitting()"
+                class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-green-500 hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Enregistrer
               </button>

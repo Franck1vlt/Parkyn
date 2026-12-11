@@ -80,7 +80,7 @@
               <app-inline-error [id]="'email-error'" [messages]="emailErrors" />
             </div>
             <div>
-              @let passwordErrors = fieldErrors('password');
+              @let passwordErrors = passwordMessages();
               <label class="block mb-1.5 text-sm font-medium text-gray-700">Mot de passe</label>
               <div class="relative">
                 <input

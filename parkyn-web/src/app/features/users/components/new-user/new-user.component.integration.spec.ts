@@ -25,6 +25,8 @@ describe('NewUserComponent with the real ErrorInterceptor', () => {
   let navigate: ReturnType<typeof vi.spyOn>;
   let consoleError: ReturnType<typeof vi.spyOn>;
   let consoleLog: ReturnType<typeof vi.spyOn>;
+  // Permissions du profil simulé ; on les change avant de recréer le composant
+  let granted: string[];
 
   const isCreate = (r: HttpRequest<unknown>) => r.method === 'POST' && r.url === usersUrl;
 
@@ -33,7 +35,10 @@ describe('NewUserComponent with the real ErrorInterceptor', () => {
     vi.useFakeTimers();
     consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(AuthService.prototype, 'hasRole').mockReturnValue(true);
+    granted = ['user:roles:assign'];
+    vi.spyOn(AuthService.prototype, 'hasPermission').mockImplementation((...asked: string[]) =>
+      asked.some((permission: string) => granted.includes(permission)),
+    );
     await TestBed.configureTestingModule({
       imports: [NewUserComponent],
       providers: [
@@ -216,5 +221,158 @@ describe('NewUserComponent with the real ErrorInterceptor', () => {
 
     expect(consoleError).not.toHaveBeenCalled();
     expect(consoleLog).not.toHaveBeenCalled();
+  });
+
+  describe('the password rules', () => {
+    const SPACES_ONLY = /^Le mot de passe ne peut pas être composé uniquement d'espaces\.?$/;
+
+    function blur(name: string) {
+      control(name).dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+    }
+
+    // Tout est valide sauf le mot de passe, saisi ensuite par setPassword
+    function fillAllExceptPassword() {
+      fill('firstname', 'Jean');
+      fill('lastname', 'Dupont');
+      fill('email', 'jean@parkyn.app');
+      const role = control('role');
+      role.value = 'AGENT';
+      role.dispatchEvent(new Event('change'));
+    }
+
+    // Mot de passe et confirmation identiques : seule la règle du mot de passe est testée
+    function setPassword(value: string) {
+      fill('password', value);
+      fill('confirmPassword', value);
+      fixture.detectChanges();
+    }
+
+    // Soumet le formulaire et referme toute requête partie pour ne rien laisser d'ouvert
+    function submitAndCollect(): HttpRequest<unknown>[] {
+      host().querySelector('form')!.dispatchEvent(new Event('submit'));
+      const sent = httpMock.match(isCreate);
+      sent.forEach((r: TestRequest) =>
+        r.flush({ id: 'user-1' }, { status: 201, statusText: 'Created' }),
+      );
+      return sent.map((r: TestRequest) => r.request);
+    }
+
+    it('shows the required message after the password field is left empty', () => {
+      fillAllExceptPassword();
+
+      blur('password');
+
+      expect(errorsOf('password')).toEqual(['Le mot de passe est obligatoire.']);
+    });
+
+    it('shows the minimum length message after the blur for a password of 11 characters', () => {
+      fillAllExceptPassword();
+      setPassword('a'.repeat(11));
+      expect(errorsOf('password')).toEqual([]);
+
+      blur('password');
+
+      expect(errorsOf('password')).toEqual(['12 caractères minimum.']);
+    });
+
+    it('shows the maximum length message after the blur for a password of 129 characters', () => {
+      fillAllExceptPassword();
+      setPassword('a'.repeat(129));
+
+      blur('password');
+
+      expect(errorsOf('password')).toEqual(['128 caractères maximum.']);
+    });
+
+    // Un seul message, celui des espaces, même quand la longueur est aussi trop courte
+    it.each([12, 5])('shows only the spaces message for a password of %i spaces', (length) => {
+      fillAllExceptPassword();
+      setPassword(' '.repeat(length));
+
+      blur('password');
+
+      const messages = errorsOf('password');
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toMatch(SPACES_ONLY);
+    });
+
+    it('disables the submit button and sends nothing for a password of 11 characters', () => {
+      fillAllExceptPassword();
+      setPassword('a'.repeat(11));
+
+      const disabled = submitButton().disabled;
+      const sent = submitAndCollect();
+
+      expect(disabled).toBe(true);
+      expect(sent).toHaveLength(0);
+    });
+
+    it('disables the submit button and sends nothing for a password of 12 spaces', () => {
+      fillAllExceptPassword();
+      setPassword(' '.repeat(12));
+
+      const disabled = submitButton().disabled;
+      const sent = submitAndCollect();
+
+      expect(disabled).toBe(true);
+      expect(sent).toHaveLength(0);
+    });
+
+    it('replaces the server message by the local one once the password is modified', () => {
+      fillAndSubmit();
+      answer({ errors: { password: ['Le mot de passe est trop simple.'] } }, 400);
+      expect(errorsOf('password')).toEqual(['Le mot de passe est trop simple.']);
+
+      setPassword('a'.repeat(11));
+      blur('password');
+
+      expect(errorsOf('password')).toEqual(['12 caractères minimum.']);
+    });
+
+    // Bornes acceptées : aucun message et le mot de passe part tel quel
+    it.each([12, 128])('accepts and sends as is a password of %i characters', (length) => {
+      const password = 'Ab1!'.repeat(length / 4);
+      fillAllExceptPassword();
+      setPassword(password);
+
+      blur('password');
+      const sent = submitAndCollect();
+
+      expect(errorsOf('password')).toEqual([]);
+      expect(sent).toHaveLength(1);
+      expect((sent[0].body as { password: string }).password).toBe(password);
+    });
+  });
+
+  describe('the role field by permission', () => {
+    function remount() {
+      fixture = TestBed.createComponent(NewUserComponent);
+      fixture.detectChanges();
+    }
+
+    function selectedRoleText(): string {
+      const select = control('role') as unknown as HTMLSelectElement;
+      return select.selectedOptions[0]?.textContent?.trim() ?? '';
+    }
+
+    // Sans droit d'attribution, le rôle est fixé à Conducteur
+    it('preselects the driver role for a profile without the roles assignment permission', () => {
+      granted = [];
+
+      remount();
+
+      expect(control('role').value).toBe('DRIVER');
+      expect(selectedRoleText()).toBe('Conducteur');
+    });
+
+    it('leaves the role empty for a profile with the roles assignment permission', () => {
+      granted = ['user:roles:assign'];
+
+      remount();
+
+      expect(control('role').value).toBe('');
+      expect(selectedRoleText()).toBe('Sélectionner un rôle');
+    });
   });
 });

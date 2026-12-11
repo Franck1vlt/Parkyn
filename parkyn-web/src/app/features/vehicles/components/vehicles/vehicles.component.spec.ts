@@ -284,7 +284,7 @@ describe('VehiclesComponent error display', () => {
     answerList(null, 500);
     expect(loadError()).not.toBeNull();
 
-    changeFilter('RESERVED');
+    changeFilter('MAINTENANCE');
     answerList(pageOf(3, 1));
 
     expect(loadError()).toBeNull();
@@ -349,7 +349,7 @@ describe('VehiclesComponent error display', () => {
       'filter change',
       () => {
         const select = host().querySelector<HTMLSelectElement>('select')!;
-        select.value = 'RESERVED';
+        select.value = 'MAINTENANCE';
         select.dispatchEvent(new Event('change'));
       },
     ],
@@ -377,6 +377,55 @@ describe('VehiclesComponent error display', () => {
     answerList(null, 500);
 
     expect(fixture.componentInstance.currentPage()).toBe(0);
+  });
+});
+
+describe('VehiclesComponent status filter', () => {
+  const vehiclesUrl = `${environment.apiUrl}/vehicles`;
+  const notificationsUrl = `${environment.apiUrl}/notifications`;
+  const emptyPage = { content: [], page: { number: 0, size: 10, totalElements: 0, totalPages: 0 } };
+
+  let fixture: ComponentFixture<VehiclesComponent>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    // Timers simulés : le header relance ses notifications toutes les 2 minutes
+    vi.useFakeTimers();
+    await TestBed.configureTestingModule({
+      imports: [VehiclesComponent],
+      providers: [provideTestApp()],
+    }).compileComponents();
+
+    httpMock = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    httpMock.match((r) => r.url === notificationsUrl).forEach((r) => r.flush([]));
+    httpMock.match((r) => r.url === vehiclesUrl).forEach((r) => r.flush(emptyPage));
+    httpMock.verify();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  // Le statut Réservé n'existe plus comme filtre : seuls trois statuts réels restent
+  it('offers exactly All, Available, Maintenance and Retired with their values', () => {
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+      'select',
+    );
+
+    expect(select).not.toBeNull();
+    const choices = Array.from(select!.options).map((option) => [
+      option.textContent?.trim(),
+      option.value,
+    ]);
+    expect(choices).toEqual([
+      ['Tous', ''],
+      ['Disponible', 'AVAILABLE'],
+      ['Maintenance', 'MAINTENANCE'],
+      ['Retiré', 'RETIRED'],
+    ]);
   });
 });
 

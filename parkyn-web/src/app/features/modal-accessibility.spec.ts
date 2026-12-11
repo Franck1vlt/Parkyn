@@ -338,6 +338,7 @@ describe('Modal accessibility on the user page', () => {
   let httpMock: HttpTestingController;
 
   const isDelete = (r: HttpRequest<unknown>) => r.method === 'DELETE' && r.url === userUrl;
+  const isUpdate = (r: HttpRequest<unknown>) => r.method === 'PATCH' && r.url === userUrl;
 
   beforeEach(async () => {
     httpMock = await configure(DetailsUserComponent, 'users/:id');
@@ -355,6 +356,26 @@ describe('Modal accessibility on the user page', () => {
   }
 
   const cases: ModalCase[] = [
+    {
+      name: 'user update',
+      load,
+      opener: 'Modifier',
+      title: "Modifier l'utilisateur",
+      fields: [
+        ['Prénom', '[formControlName="firstname"]'],
+        ['Nom', '[formControlName="lastname"]'],
+        ['Email', '[formControlName="email"]'],
+        ['Rôle', '[formControlName="role"]'],
+      ],
+      focus: { field: '[formControlName="firstname"]' },
+      closer: 'Annuler',
+      submit: (page: Page) => {
+        // Sans champ modifié, rien n'est envoyé : on change le prénom avant de soumettre
+        fillField(page, '[formControlName="firstname"]', 'Jeanne-Marie');
+        submitForm(page);
+        return () => httpMock.expectOne(isUpdate).error(new ProgressEvent('error'));
+      },
+    },
     {
       name: 'user deletion',
       load,

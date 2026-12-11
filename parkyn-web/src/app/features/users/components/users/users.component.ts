@@ -42,7 +42,8 @@ export class UsersComponent implements OnInit {
     this.isLoading.set(true);
 
     const context = httpErrorContext('load-users');
-    const request$ = this.auth.hasRole('ADMIN')
+    // Liste complète avec filtre de rôle seulement pour qui peut attribuer les rôles
+    const request$ = this.canAssignRoles
       ? this.usersService.getUsers(
           this.currentPage(),
           10,
@@ -102,7 +103,7 @@ export class UsersComponent implements OnInit {
     return this.auth.hasPermission('user:create');
   }
 
-  get isAdmin(): boolean {
-    return this.auth.hasRole('ADMIN');
+  get canAssignRoles(): boolean {
+    return this.auth.hasPermission('user:roles:assign');
   }
 }

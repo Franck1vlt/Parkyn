@@ -60,8 +60,12 @@ export class UsersService {
     return this.http.get<UserResponse>(`${this.API_URL}/${id}`, { context });
   }
 
-  updateUserById(id: string, request: UserUpdateRequest): Observable<UserResponse> {
-    return this.http.patch<UserResponse>(`${this.API_URL}/${id}`, request);
+  updateUserById(
+    id: string,
+    request: UserUpdateRequest,
+    context?: HttpContext,
+  ): Observable<UserResponse> {
+    return this.http.patch<UserResponse>(`${this.API_URL}/${id}`, request, { context });
   }
 
   deleteUserById(id: string, context?: HttpContext): Observable<void> {

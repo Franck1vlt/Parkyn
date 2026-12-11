@@ -9,7 +9,7 @@
     </div>
     <div class="flex items-center gap-3">
       <!-- Filtre statut -->
-      @if (isAdmin) {
+      @if (canAssignRoles) {
         <select
           (change)="onStatusChange($event)"
           class="bg-white-700 text-black text-sm border-blue-500 rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5"

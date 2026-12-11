@@ -350,6 +350,15 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
     return visibleActions().sort();
   }
 
+  // Texte de la carte « STATUT », retrouvée par son libellé
+  function statusCardText(): string {
+    const label = Array.from(host.querySelectorAll<HTMLElement>('p')).find(
+      (p: HTMLElement) => p.textContent?.trim() === 'STATUT',
+    );
+    expect(label, 'carte « STATUT » introuvable').toBeDefined();
+    return label?.parentElement?.textContent ?? '';
+  }
+
   function control(name: string): HTMLInputElement | null {
     return host.querySelector<HTMLInputElement>(`[formControlName="${name}"]`);
   }
@@ -477,14 +486,15 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       },
     );
 
-    // Un véhicule réservé ne change pas de statut à la main
-    it('offers no status button on a RESERVED vehicle and never sends RESERVED', async () => {
+    // Un statut inconnu (RESERVED reçu de l'API) n'offre aucun bouton et n'affiche pas « Réservé »
+    it('offers no status button, shows the default text and never sends RESERVED on an unknown status', async () => {
       await openWith({ status: 'RESERVED' });
 
       const statusRequests = httpMock.match(isStatus);
 
       expect(sortedActions()).toEqual(['Modifier', 'Supprimer']);
-      expect(host.textContent).toContain('Réservé');
+      expect(host.textContent).not.toContain('Réservé');
+      expect(statusCardText()).toContain('Statut inconnu');
       expect(statusRequests).toHaveLength(0);
     });
 
@@ -501,8 +511,22 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       expect(reloads).toBe(1);
       expect(toasts()).toEqual([STATUS_CONFLICT_TEXT]);
       expect(host.textContent).not.toContain('Detail from the API');
+      expect(host.textContent).not.toContain('Réservé');
       expect(sortedActions()).toEqual(['Modifier', 'Supprimer']);
       expect(router.url).toBe('/vehicles/42');
+    });
+  });
+
+  describe('the status display', () => {
+    it.each<[string, string]>([
+      ['AVAILABLE', 'Disponible'],
+      ['MAINTENANCE', 'Maintenance'],
+      ['RETIRED', 'Retiré'],
+    ])('shows the %s status as "%s"', async (status: string, label: string) => {
+      await openWith({ status });
+
+      expect(statusCardText()).toContain(label);
+      expect(statusCardText()).not.toContain('Statut inconnu');
     });
   });
 

@@ -22,7 +22,7 @@ describe('UsersComponent with the real ErrorInterceptor', () => {
     // Timers simulés : le header relance ses notifications toutes les 2 minutes
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.spyOn(AuthService.prototype, 'hasRole').mockReturnValue(true);
+    vi.spyOn(AuthService.prototype, 'hasPermission').mockReturnValue(true);
     await TestBed.configureTestingModule({
       imports: [UsersComponent],
       providers: [

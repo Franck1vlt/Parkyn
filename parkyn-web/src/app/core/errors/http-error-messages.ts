@@ -98,7 +98,12 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
     404: WRITE_DENIED_MESSAGE,
     422: "Ce changement de statut n'est pas possible dans l'état actuel du véhicule.",
   },
-  'update-user': {},
+  'update-user': {
+    400: "Les informations de l'utilisateur n'ont pas pu être validées.",
+    403: WRITE_DENIED_MESSAGE,
+    404: WRITE_DENIED_MESSAGE,
+    409: "Cette modification est impossible dans l'état actuel de l'utilisateur.",
+  },
   // Panne du serveur : l'écran affiche son propre message à la place du toast global
   'load-sessions': { 500: LOAD_SESSIONS_MESSAGE, 503: LOAD_SESSIONS_MESSAGE },
   'revoke-session': { 403: WRITE_DENIED_MESSAGE, 404: WRITE_DENIED_MESSAGE },

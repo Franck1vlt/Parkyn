@@ -52,6 +52,7 @@ describe('describeHttpError', () => {
     'update-vehicle',
     'update-vehicle-status',
     'delete-user',
+    'update-user',
   ])('shares the general text between the 403 and the 404 of %s', (action: HttpAction) => {
     const forbidden = describeHttpError(httpError(403, 'Forbidden by API'), action);
     const notFound = describeHttpError(httpError(404, 'Not found in API'), action);
@@ -574,6 +575,44 @@ describe('describeHttpError for delete-user', () => {
   // 403, 404 et 409 ont un texte propre ; 0 et 5xx restent à l'intercepteur
   it('declares exactly 403, 404 and 409 as handled for delete-user', () => {
     expect(httpErrorContext('delete-user').get(HANDLED_STATUSES)).toEqual([403, 404, 409]);
+  });
+});
+
+const UPDATE_USER_400_TEXT = "Les informations de l'utilisateur n'ont pas pu être validées.";
+const UPDATE_USER_409_TEXT =
+  "Cette modification est impossible dans l'état actuel de l'utilisateur.";
+
+describe('describeHttpError for update-user', () => {
+  it('describes a validation failure on a 400 with its own text, never the API body', () => {
+    const message = describeHttpError(httpError(400, 'Cannot deserialize'), 'update-user');
+
+    expect(message).toBe(UPDATE_USER_400_TEXT);
+    expect(message).not.toBe(GENERIC_400_TEXT);
+    expect(message).not.toContain('Cannot deserialize');
+  });
+
+  // Le texte du 409 ne dit pas la cause et diffère de celui de la suppression
+  it('describes an impossible modification on a 409, never the API body', () => {
+    const message = describeHttpError(httpError(409, 'Last admin locked'), 'update-user');
+
+    expect(message).toBe(UPDATE_USER_409_TEXT);
+    expect(message).not.toBe(describeHttpError(httpError(409), 'delete-user'));
+    expect(message).not.toContain('Last admin');
+  });
+
+  it.each([0, 401, 418, 422, 429, 500])(
+    'returns exactly the generic message and never the API body for update-user with status %i',
+    (status: number) => {
+      const message = describeHttpError(httpError(status, 'SQL boom'), 'update-user');
+
+      expect(message).toBe('Une erreur est survenue');
+      expect(message).not.toContain('SQL boom');
+    },
+  );
+
+  // 400, 403, 404 et 409 ont un texte propre ; 0 et 5xx restent à l'intercepteur
+  it('declares exactly 400, 403, 404 and 409 as handled for update-user', () => {
+    expect(httpErrorContext('update-user').get(HANDLED_STATUSES)).toEqual([400, 403, 404, 409]);
   });
 });
 

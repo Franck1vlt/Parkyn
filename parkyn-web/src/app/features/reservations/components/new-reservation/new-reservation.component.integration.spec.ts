@@ -9,7 +9,6 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
 import { ErrorInterceptor } from '../../../../core/interceptors/error.interceptor';
-import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { UserResponse } from '../../../../core/services/users.service';
 import { VehicleResponse } from '../../../../core/services/vehicles.service';
@@ -291,7 +290,6 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
 
   // Un administrateur voyait le sélecteur d'agent : il ne doit plus l'avoir
   it('no longer shows the agent selector to an administrator', () => {
-    vi.spyOn(TestBed.inject(AuthService), 'hasRole').mockReturnValue(true);
     fixture = TestBed.createComponent(NewReservationComponent);
     fixture.detectChanges();
 

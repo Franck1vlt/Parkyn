@@ -107,7 +107,7 @@ describe('VehiclesComponent with the real ErrorInterceptor', () => {
     const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
       'select',
     )!;
-    select.value = 'RESERVED';
+    select.value = 'MAINTENANCE';
     select.dispatchEvent(new Event('change'));
     httpMock.expectOne(isList).flush(null, { status, statusText: 'Status' });
     fixture.detectChanges();

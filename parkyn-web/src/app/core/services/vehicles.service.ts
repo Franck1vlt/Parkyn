@@ -4,7 +4,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Page } from '../models/page.model';
 
-export type VehicleStatus = 'AVAILABLE' | 'RESERVED' | 'MAINTENANCE' | 'RETIRED';
+export type VehicleStatus = 'AVAILABLE' | 'MAINTENANCE' | 'RETIRED';
 
 export interface VehicleRequest {
   plateNumber: string;

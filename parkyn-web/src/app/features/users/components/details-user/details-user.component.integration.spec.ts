@@ -9,6 +9,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { environment } from '../../../../../environments/environment';
+import { HANDLED_STATUSES } from '../../../../core/interceptors/error-handling';
 import { ErrorInterceptor } from '../../../../core/interceptors/error.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
 import { DetailsUserComponent } from './details-user.component';
@@ -473,5 +474,377 @@ describe('DetailsUserComponent with the real ErrorInterceptor', () => {
         expect(consoleError).not.toHaveBeenCalled();
       },
     );
+  });
+
+  const isUpdate = (r: HttpRequest<unknown>) => r.method === 'PATCH' && r.url === userUrl;
+  const UPDATE_ALERT_TEXT = "Les informations de l'utilisateur n'ont pas pu être validées.";
+  const UPDATE_CONFLICT_TEXT =
+    "Cette modification est impossible dans l'état actuel de l'utilisateur.";
+  const EMAIL_INVALID_TEXT = "Le format de l'adresse email est invalide.";
+
+  describe('the update modal', () => {
+    function control(name: string): HTMLInputElement | null {
+      return host.querySelector<HTMLInputElement>(`[formControlName="${name}"]`);
+    }
+
+    function fill(name: string, value: string): void {
+      const element = control(name);
+      expect(element, `champ ${name} introuvable`).not.toBeNull();
+      element!.value = value;
+      element!.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+    }
+
+    function blur(name: string): void {
+      control(name)!.dispatchEvent(new Event('blur'));
+      harness.detectChanges();
+    }
+
+    // Messages affichés sous un champ, retrouvés par l'aria-describedby de son champ
+    function errorsOf(name: string): string[] {
+      const id = control(name)?.getAttribute('aria-describedby');
+      if (!id) return [];
+      return Array.from(host.querySelectorAll(`div[id="${id}"] p[role="alert"]`)).map(
+        (p: Element) => p.textContent?.trim() ?? '',
+      );
+    }
+
+    // La modale de modification est la seule à contenir un formulaire
+    function updateModalOpen(): boolean {
+      return host.querySelector('form') !== null;
+    }
+
+    function modalSubmitButton(): HTMLButtonElement {
+      return host.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
+    }
+
+    function modalAlert(): HTMLElement | null {
+      return host.querySelector<HTMLElement>('[data-testid="modal-alert"]');
+    }
+
+    function submitUpdate(): void {
+      host.querySelector('form')!.dispatchEvent(new Event('submit'));
+      harness.detectChanges();
+    }
+
+    async function answerUpdate(body: object | string | null, status: number): Promise<void> {
+      const request = httpMock.expectOne(isUpdate);
+      if (status === 0) {
+        request.error(new ProgressEvent('error'));
+      } else {
+        request.flush(body, { status, statusText: 'Status' });
+      }
+      harness.detectChanges();
+      await settle();
+    }
+
+    async function openUpdateModal(): Promise<void> {
+      await openLoaded();
+      clickButton('Modifier');
+      expect(updateModalOpen(), 'modale de modification introuvable').toBe(true);
+    }
+
+    // Referme toute requête de modification partie, pour ne rien laisser d'ouvert
+    function closeUpdates(): number {
+      const updates = httpMock.match(isUpdate);
+      updates.forEach((update: TestRequest) => update.flush(user, OK));
+      closeReloads();
+      return updates.length;
+    }
+
+    it('opens without error and prefills the first name, last name, email and role', async () => {
+      await openLoaded();
+
+      expect(() => clickButton('Modifier')).not.toThrow();
+
+      expect(updateModalOpen()).toBe(true);
+      expect(control('firstname')!.value).toBe('Jeanne');
+      expect(control('lastname')!.value).toBe('Martin');
+      expect(control('email')!.value).toBe('jeanne.martin@example.com');
+      expect(control('role')!.value).toBe('DRIVER');
+      expect(closeUpdates()).toBe(0);
+    });
+
+    it('offers no password field and no eye button', async () => {
+      await openUpdateModal();
+
+      const form = host.querySelector('form')!;
+      const buttons = Array.from(form.querySelectorAll('button')).map((button: HTMLButtonElement) =>
+        button.textContent?.trim(),
+      );
+
+      expect(control('password')).toBeNull();
+      expect(control('confirmPassword')).toBeNull();
+      expect(form.querySelector('input[type="password"]')).toBeNull();
+      expect(form.textContent).not.toMatch(/mot de passe/i);
+      expect(buttons).toEqual(['Annuler', 'Enregistrer']);
+    });
+
+    it('labels the role field "Rôle" and links the label to the field', async () => {
+      await openUpdateModal();
+
+      const field = control('role')!;
+      const label = host.querySelector<HTMLLabelElement>(`label[for="${field.id}"]`);
+
+      expect(field.id).not.toBe('');
+      expect(label?.textContent?.trim()).toBe('Rôle');
+      expect(document.querySelectorAll(`[id="${field.id}"]`)).toHaveLength(1);
+    });
+
+    it('sends only the modified field in the PATCH body', async () => {
+      await openUpdateModal();
+      fill('lastname', 'Durand');
+
+      submitUpdate();
+      const request = httpMock.expectOne(isUpdate);
+      const sent = { method: request.request.method, body: request.request.body };
+      request.flush({ ...user, lastname: 'Durand' }, OK);
+      closeReloads();
+
+      expect(sent).toEqual({ method: 'PATCH', body: { lastname: 'Durand' } });
+    });
+
+    // Rien à enregistrer : la modale se ferme sans requête ni toast
+    it('sends nothing and closes the modal when no field was modified', async () => {
+      await openUpdateModal();
+
+      submitUpdate();
+      const sent = closeUpdates();
+
+      expect(sent).toBe(0);
+      expect(updateModalOpen()).toBe(false);
+      expect(toasts()).toEqual([]);
+    });
+
+    it('closes the modal and shows the values returned by the server without toast nor reload', async () => {
+      await openUpdateModal();
+      fill('lastname', 'durand');
+
+      submitUpdate();
+      await answerUpdate({ ...user, lastname: 'Durand' }, 200);
+      const reloads = closeReloads();
+
+      expect(updateModalOpen()).toBe(false);
+      expect(host.textContent).toContain('Jeanne Durand');
+      expect(host.textContent).not.toContain('Martin');
+      expect(toasts()).toEqual([]);
+      expect(reloads).toBe(0);
+    });
+
+    it('disables the submit button while the request is pending', async () => {
+      await openUpdateModal();
+      fill('lastname', 'Durand');
+
+      submitUpdate();
+      const disabledWhilePending = modalSubmitButton().disabled;
+      closeUpdates();
+
+      expect(disabledWhilePending).toBe(true);
+    });
+
+    it('sends the request only once when the form is submitted twice', async () => {
+      await openUpdateModal();
+      fill('lastname', 'Durand');
+
+      const form = host.querySelector('form')!;
+      form.dispatchEvent(new Event('submit'));
+      form.dispatchEvent(new Event('submit'));
+      harness.detectChanges();
+
+      expect(closeUpdates()).toBe(1);
+    });
+
+    it('shows the server message under the email, keeps the modal open and shows no toast on a 400 with field errors', async () => {
+      await openUpdateModal();
+      fill('email', 'nouveau@example.com');
+      submitUpdate();
+
+      await answerUpdate({ errors: { email: [EMAIL_INVALID_TEXT] } }, 400);
+      const reloads = closeReloads();
+
+      expect(errorsOf('email')).toEqual([EMAIL_INVALID_TEXT]);
+      expect(control('email')!.getAttribute('aria-invalid')).toBe('true');
+      expect(control('lastname')!.getAttribute('aria-invalid')).not.toBe('true');
+      expect(modalAlert()).toBeNull();
+      expect(updateModalOpen()).toBe(true);
+      expect(toasts()).toEqual([]);
+      expect(modalSubmitButton().disabled).toBe(false);
+      expect(reloads).toBe(0);
+    });
+
+    // Corps illisible ou texte brut : alerte en haut de la modale, jamais le corps de l'API
+    it.each<[string, object | string | null]>([
+      ['empty body', null],
+      ['unexpected object', { unexpected: true }],
+      ['plain text', 'Cannot deserialize value of type User'],
+    ])(
+      'shows the action alert at the top of the modal on a 400 with an unreadable body (%s)',
+      async (_label: string, body: object | string | null) => {
+        await openUpdateModal();
+        fill('email', 'nouveau@example.com');
+        submitUpdate();
+
+        await answerUpdate(body, 400);
+        closeReloads();
+
+        expect(modalAlert()?.textContent?.trim()).toBe(UPDATE_ALERT_TEXT);
+        if (typeof body === 'string') {
+          expect(host.textContent).not.toContain(body);
+        }
+        expect(host.querySelectorAll('[id$="-error"]')).toHaveLength(0);
+        expect(updateModalOpen()).toBe(true);
+        expect(toasts()).toEqual([]);
+        expect(modalSubmitButton().disabled).toBe(false);
+      },
+    );
+
+    it('clears the message of a field as soon as it is modified and keeps the others', async () => {
+      await openUpdateModal();
+      fill('email', 'nouveau@example.com');
+      fill('lastname', 'Durand');
+      submitUpdate();
+      await answerUpdate(
+        { errors: { email: [EMAIL_INVALID_TEXT], lastname: ['Le nom est invalide.'] } },
+        400,
+      );
+      closeReloads();
+      expect(errorsOf('email')).toEqual([EMAIL_INVALID_TEXT]);
+
+      fill('email', 'autre@example.com');
+
+      expect(errorsOf('email')).toEqual([]);
+      expect(control('email')!.getAttribute('aria-invalid')).not.toBe('true');
+      expect(control('email')!.getAttribute('aria-describedby')).toBeNull();
+      expect(errorsOf('lastname')).toEqual(['Le nom est invalide.']);
+    });
+
+    // Prénom et nom sont obligatoires : message en ligne, aucune requête
+    it.each<[string, string]>([
+      ['firstname', 'Le prénom est obligatoire.'],
+      ['lastname', 'Le nom est obligatoire.'],
+    ])(
+      'shows a required message and sends nothing when the %s is emptied',
+      async (name: string, message: string) => {
+        await openUpdateModal();
+        fill(name, '');
+        blur(name);
+
+        submitUpdate();
+        const sent = closeUpdates();
+
+        expect(errorsOf(name)).toEqual([message]);
+        expect(sent).toBe(0);
+      },
+    );
+
+    // 403 : un seul toast, la modale se ferme, la page reste affichée
+    it('shows one action toast, closes the modal and keeps the page on a 403', async () => {
+      await openUpdateModal();
+      fill('lastname', 'Durand');
+      submitUpdate();
+
+      await answerUpdate('Detail from the API', 403);
+      const reloads = closeReloads();
+
+      expect(toasts()).toEqual([ACTION_DENIED_TEXT]);
+      expect(updateModalOpen()).toBe(false);
+      expect(router.url).toBe('/users/42');
+      expect(host.textContent).toContain('Jeanne Martin');
+      expect(host.textContent).not.toContain('Detail from the API');
+      expect(reloads).toBe(0);
+    });
+
+    it('shows one action toast then goes back to the users list on a 404', async () => {
+      await openUpdateModal();
+      fill('lastname', 'Durand');
+      submitUpdate();
+
+      await answerUpdate('Detail from the API', 404);
+      const reloads = closeReloads();
+
+      expect(toasts()).toEqual([ACTION_DENIED_TEXT]);
+      expect(router.url).toBe('/users');
+      expect(reloads).toBe(0);
+    });
+
+    // 409 : toast neutre qui ne dit pas la cause, la modale reste ouverte avec les saisies
+    it('shows the neutral conflict toast and keeps the modal open with the typed values on a 409', async () => {
+      await openUpdateModal();
+      fill('lastname', 'Durand');
+      fill('email', 'nouveau@example.com');
+      submitUpdate();
+
+      await answerUpdate('Last admin cannot be changed', 409);
+      closeReloads();
+
+      expect(toasts()).toEqual([UPDATE_CONFLICT_TEXT]);
+      expect(updateModalOpen()).toBe(true);
+      expect(control('lastname')!.value).toBe('Durand');
+      expect(control('email')!.value).toBe('nouveau@example.com');
+      expect(host.textContent).not.toContain('Last admin');
+      expect(modalSubmitButton().disabled).toBe(false);
+    });
+
+    // 0 et 5xx : seul le toast de l'intercepteur, la modale reste ouverte pour réessayer
+    it.each<[number, string]>([
+      [500, 'Erreur serveur interne'],
+      [0, 'Serveur injoignable'],
+    ])(
+      'keeps the modal open with the typed values and shows only the interceptor toast on a %i',
+      async (status: number, message: string) => {
+        await openUpdateModal();
+        fill('lastname', 'Durand');
+        submitUpdate();
+
+        await answerUpdate('SQL boom', status);
+        closeReloads();
+
+        expect(toasts()).toEqual([message]);
+        expect(updateModalOpen()).toBe(true);
+        expect(control('lastname')!.value).toBe('Durand');
+        expect(modalAlert()).toBeNull();
+        expect(host.querySelectorAll('[id$="-error"]')).toHaveLength(0);
+        expect(host.textContent).not.toContain('SQL boom');
+        expect(modalSubmitButton().disabled).toBe(false);
+      },
+    );
+
+    it('reopens without the errors of the previous attempt', async () => {
+      await openUpdateModal();
+      fill('email', 'nouveau@example.com');
+      submitUpdate();
+      await answerUpdate(
+        { errors: { email: [EMAIL_INVALID_TEXT], _global: ['Autre souci.'] } },
+        400,
+      );
+      closeReloads();
+      expect(errorsOf('email')).toEqual([EMAIL_INVALID_TEXT]);
+      expect(modalAlert()).not.toBeNull();
+
+      clickButton('Annuler');
+      expect(updateModalOpen()).toBe(false);
+      clickButton('Modifier');
+
+      expect(updateModalOpen()).toBe(true);
+      expect(errorsOf('email')).toEqual([]);
+      expect(control('email')!.getAttribute('aria-invalid')).not.toBe('true');
+      expect(control('email')!.value).toBe('jeanne.martin@example.com');
+      expect(modalAlert()).toBeNull();
+    });
+
+    it('declares 400, 403, 404 and 409 as handled on the PATCH request', async () => {
+      await openUpdateModal();
+      fill('lastname', 'Durand');
+
+      submitUpdate();
+      const request = httpMock.expectOne(isUpdate);
+      const handled = request.request.context.get(HANDLED_STATUSES);
+      request.flush({ ...user, lastname: 'Durand' }, OK);
+      closeReloads();
+
+      for (const status of [400, 403, 404, 409]) {
+        expect(handled).toContain(status);
+      }
+    });
   });
 });
