@@ -5,7 +5,7 @@
 --   tenants, roles, permissions, role_permissions             : données de référence de la V6
 --
 -- Tables de données, vidées avant chaque test (lignes créées par les tests) :
---   users, user_roles, user_sessions, verification_tokens, refresh_tokens,
+--   users, user_roles, user_sessions, verification_tokens,
 --   vehicles, reservations, notifications
 --
 -- Règle : toute nouvelle table ajoutée par une migration doit être classée ici.
@@ -20,7 +20,6 @@ TRUNCATE TABLE
     vehicles,
     user_sessions,
     verification_tokens,
-    refresh_tokens,
     user_roles,
     users;
 

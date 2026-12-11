@@ -27,12 +27,10 @@ import app.parkyn.dto.LoginRequest;
 import app.parkyn.dto.LoginResponse;
 import app.parkyn.dto.ReservationRequest;
 import app.parkyn.dto.ReturnVehicleRequest;
-import app.parkyn.model.RefreshToken;
 import app.parkyn.model.Reservation;
 import app.parkyn.model.User;
 import app.parkyn.model.Vehicle;
 import app.parkyn.model.Vehicle.VehicleCondition;
-import app.parkyn.repository.RefreshTokenRepository;
 import app.parkyn.repository.ReservationRepository;
 import app.parkyn.repository.UserRepository;
 import app.parkyn.repository.VehicleRepository;
@@ -46,14 +44,12 @@ public class ReservationControllerTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired UserRepository userRepository;
     @Autowired PasswordEncoder passwordEncoder;
-    @Autowired RefreshTokenRepository refreshTokenRepository;
     @Autowired ReservationRepository reservationRepository;
     @Autowired VehicleRepository vehicleRepository;
     @Autowired JdbcTemplate jdbcTemplate;
 
     private static final String TEST_EMAIL = "test@parkyn.app";
     private static final String TEST_PASSWORD = "Password123!";
-    private String testRefreshToken;
     private UUID testUserId;
     private UUID testVehicleId;
     private UUID testReservationId;
@@ -64,13 +60,6 @@ public class ReservationControllerTest {
         User user = new TestUsers(userRepository, jdbcTemplate, passwordEncoder)
             .create(TEST_EMAIL, TEST_PASSWORD, User.Role.ADMIN);
         testUserId = user.getId();
-
-        testRefreshToken = UUID.randomUUID().toString();
-        RefreshToken rt = new RefreshToken();
-        rt.setUser(user);
-        rt.setToken(testRefreshToken);
-        rt.setExpiresAt(OffsetDateTime.now().plusDays(1));
-        refreshTokenRepository.saveAndFlush(rt);
 
         Vehicle vehicle = new Vehicle();
 

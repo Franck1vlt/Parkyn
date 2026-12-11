@@ -26,10 +26,8 @@ import app.parkyn.dto.LoginResponse;
 import app.parkyn.dto.VehicleRequest;
 import app.parkyn.dto.VehicleStatusRequest;
 import app.parkyn.dto.VehicleUpdateRequest;
-import app.parkyn.model.RefreshToken;
 import app.parkyn.model.User;
 import app.parkyn.model.Vehicle;
-import app.parkyn.repository.RefreshTokenRepository;
 import app.parkyn.repository.UserRepository;
 import app.parkyn.repository.VehicleRepository;
 import app.parkyn.tenant.Tenants;
@@ -42,26 +40,17 @@ public class VehicleControllerTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired UserRepository userRepository;
     @Autowired PasswordEncoder passwordEncoder;
-    @Autowired RefreshTokenRepository refreshTokenRepository;
     @Autowired VehicleRepository vehicleRepository;
     @Autowired JdbcTemplate jdbcTemplate;
 
     private static final String TEST_EMAIL = "test@parkyn.app";
     private static final String TEST_PASSWORD = "Password123!";
-    private String testRefreshToken;
     private UUID testVehicleId;
 
     @BeforeEach
     void setUp() {
         User user = new TestUsers(userRepository, jdbcTemplate, passwordEncoder)
             .create(TEST_EMAIL, TEST_PASSWORD, User.Role.ADMIN);
-
-        testRefreshToken = UUID.randomUUID().toString();
-        RefreshToken rt = new RefreshToken();
-        rt.setUser(user);
-        rt.setToken(testRefreshToken);
-        rt.setExpiresAt(OffsetDateTime.now().plusDays(1));
-        refreshTokenRepository.saveAndFlush(rt);
 
         Vehicle vehicle = new Vehicle();
 

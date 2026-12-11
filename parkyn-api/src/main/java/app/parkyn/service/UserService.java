@@ -38,10 +38,9 @@ public class UserService {
     private static final String LAST_ADMIN_MESSAGE = "Impossible : l'entreprise doit garder au moins un administrateur actif";
 
     private static final String EMAIL_TAKEN_MESSAGE = "Cette adresse email est déjà utilisée";
-    // Les deux unicités de l'email : contrainte UNIQUE de V1 et index sur lower(email) de V7 (PostgreSQL contrôle la première)
-    private static final String EMAIL_UNIQUE_KEY_NAME = "users_email_key";
+    // Unicité de l'email : index sur lower(email) de V7 (la contrainte UNIQUE de V1 est supprimée en V21)
     private static final String EMAIL_INDEX_NAME = "idx_users_email_lower";
-    private static final Set<String> EMAIL_UNIQUE_CONSTRAINTS = Set.of(EMAIL_UNIQUE_KEY_NAME, EMAIL_INDEX_NAME);
+    private static final Set<String> EMAIL_UNIQUE_CONSTRAINTS = Set.of(EMAIL_INDEX_NAME);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -184,7 +183,7 @@ public class UserService {
         }
     }
 
-    // Vrai si la violation porte sur l'une des deux unicités de l'email (les autres ne sont pas converties)
+    // Vrai si la violation porte sur l'unicité de l'email (les autres ne sont pas converties)
     private boolean isEmailIndexViolation(DataIntegrityViolationException e) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException cve && cve.getConstraintName() != null) {
