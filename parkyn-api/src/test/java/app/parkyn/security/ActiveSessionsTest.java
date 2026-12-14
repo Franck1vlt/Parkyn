@@ -315,6 +315,37 @@ public class ActiveSessionsTest {
         assertEquals(1, activeSessionsInFamily(laptop.cookie()));
     }
 
+    // Un autre appareil qui relit la liste après le logout ne voit plus la session déconnectée
+    @Test
+    public void loggedOutSessionDisappearsFromListOfOtherDevice() throws Exception {
+        Device laptop = loginWith(EMAIL, "Laptop");
+        Device phone = loginWith(EMAIL, "Phone");
+
+        logout(phone).andExpect(status().isNoContent());
+
+        mockMvc.perform(listSessions(laptop.accessToken(), laptop.cookie()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].user_agent").value("Laptop"));
+    }
+
+    // Limite connue : la révocation coupe le refresh, pas l'access token déjà émis (valable jusqu'à son expiration)
+    @Test
+    public void revokedSessionKeepsAccessTokenUntilItExpires() throws Exception {
+        Device laptop = loginWith(EMAIL, "Laptop");
+        Device phone = loginWith(EMAIL, "Phone");
+
+        mockMvc.perform(revokeSession(laptop.accessToken(), familyOf(phone.cookie())))
+            .andExpect(status().isNoContent());
+        refreshRequest(phone.cookie()).andExpect(status().isUnauthorized());
+
+        // Le téléphone révoqué révoque encore l'ordinateur avec son ancien access token
+        mockMvc.perform(revokeSession(phone.accessToken(), familyOf(laptop.cookie())))
+            .andExpect(status().isNoContent());
+
+        assertEquals(0, activeSessionsInFamily(laptop.cookie()));
+    }
+
     // --- Désactivation du compte ---
 
     @Test
