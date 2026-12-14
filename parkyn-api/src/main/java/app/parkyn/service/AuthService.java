@@ -23,6 +23,7 @@ import app.parkyn.email.EmailRequest;
 import app.parkyn.exception.SessionRejectedException;
 import app.parkyn.model.User;
 import app.parkyn.model.UserSession;
+import app.parkyn.repository.TenantRepository;
 import app.parkyn.repository.UserRepository;
 import app.parkyn.repository.UserSessionRepository;
 import app.parkyn.security.JwtService;
@@ -45,6 +46,7 @@ public class AuthService {
     private final VerificationTokenService verificationTokenService;
     private final RateLimiter rateLimiter;
     private final PermissionService permissionService;
+    private final TenantRepository tenantRepository;
 
     // Même message pour tous les refus du refresh : le client ne doit pas savoir si le token a existé
     private static final String SESSION_EXPIRED = "Session expirée, veuillez vous reconnecter";
@@ -190,7 +192,9 @@ public class AuthService {
 
     public MeResponse me(User user) {
         // Permissions chargées côté serveur, jamais lues depuis le JWT
-        return MeResponse.from(user, permissionService.permissionCodesOf(user.getId()));
+        // Tenant introuvable : nom à null plutôt qu'une erreur 500
+        String tenantName = tenantRepository.findNameById(user.getTenantId()).orElse(null);
+        return MeResponse.from(user, permissionService.permissionCodesOf(user.getId()), tenantName);
     }
 
     // En-tête choisi par le client : tronqué à la taille de la colonne plutôt qu'un 500 au login

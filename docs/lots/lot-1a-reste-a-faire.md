@@ -103,7 +103,7 @@ BACKEND (confié à la session backend par Franck) :
 - [ ] Plafond de 10 sessions par utilisateur, avec révocation de la plus ancienne
 - [ ] Pas de réutilisation de session par appareil
 - [ ] Jeu de données de dev (profil `dev`) : mot de passe dans `DEV_SEED_PASSWORD`, que Franck met dans `.env` ; exemple dans `.env.example`
-- [ ] Nom du tenant dans `GET /auth/me`
+- [x] Nom du tenant dans `GET /auth/me`. Fait le 2026-12-14 : champ `tenant_name` (`null` si le tenant est introuvable), lu à chaque appel sans cache, requête sur le nom seul (`TenantRepository`), pas de migration. Débloque le front « Nom de l'organisation dans le profil »
 - [ ] Test « une session révoquée garde son access token jusqu'à 15 min »
 - [ ] Timeout nginx réduit
 - [ ] Vérifier le logout : la session disparaît de la liste
