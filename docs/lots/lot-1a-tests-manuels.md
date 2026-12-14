@@ -89,21 +89,21 @@ Au moins trois navigateurs ou appareils connectés au même compte, à des momen
 Les ids ci-dessous sont à prendre dans la liste (clic sur une ligne) ou en base. Pour un jeu de données multi-tenant, il faut deux entreprises avec au moins un véhicule, un utilisateur et une réservation chacune.
 
 1. Véhicule inexistant : ouvrir `http://localhost/vehicles/<UUID valide inexistant>` (ex. `00000000-0000-4000-8000-000000000000`).
-   Attendu : page « Page introuvable » avec le texte « Cette page est introuvable ou vous n'y avez pas accès. » et les boutons « Retour » et « Accueil » ; URL inchangée ; aucun toast ; pas de contenu ni d'actions du véhicule.
+   Attendu : page « Page introuvable » (carte centrée) avec le texte « Cette page est introuvable ou vous n'y avez pas accès. » et le lien « Retour aux véhicules » ; URL inchangée ; aucun toast ; pas de contenu ni d'actions du véhicule.
 2. Même test pour `/users/<UUID inexistant>` et `/reservations/<UUID inexistant>`.
-   Attendu : même page, même absence de toast.
+   Attendu : même page, même absence de toast ; le lien est « Retour aux utilisateurs » (vers `/users`) puis « Retour aux réservations » (vers `/reservations`).
 3. Autre tenant : connecté à l'entreprise A, ouvrir le détail d'un véhicule, d'un utilisateur et d'une réservation de l'entreprise B (id copié depuis une session B).
    Attendu : exactement la même page « Page introuvable » que pour un id inexistant, aucun toast, aucune donnée de B visible.
 4. Id non UUID : ouvrir `/vehicles/999999`, puis `/users/abc`, `/reservations/abc`.
    Attendu aujourd'hui : le backend répond `400`, le front ne le traite pas : toast générique de l'intercepteur (« Une erreur est survenue »), pas de page 404. Attendu après la tâche backend B5 : `404`, donc la page « Page introuvable » sans toast. Noter la différence constatée.
 5. API coupée : `docker compose stop api`, puis ouvrir un détail (véhicule, utilisateur, réservation).
    Attendu : toast « Serveur injoignable » seul ; page vide sous le header (ni page 404, ni contenu, ni actions). Relancer ensuite `docker compose start api` puis `docker compose restart nginx`.
-6. Bouton « Retour », arrivée par la liste : depuis `/vehicles`, cliquer sur un véhicule dont l'id a été modifié dans l'URL (ou supprimé entre-temps) pour afficher la page 404, puis « Retour ».
-   Attendu : retour à la page précédente (la liste).
-7. Bouton « Retour », arrivée par URL directe : ouvrir directement un id inexistant dans un nouvel onglet, cliquer sur « Retour ».
-   Attendu : redirection vers `/` (aucune navigation précédente dans l'application).
-8. Bouton « Accueil » : depuis la page 404, cliquer sur « Accueil ».
-   Attendu : redirection vers `/`.
+6. Lien contextuel, détail véhicule : afficher la page 404 d'un véhicule inexistant, cliquer sur « Retour aux véhicules ».
+   Attendu : redirection vers `/vehicles` (même résultat en arrivant par la liste ou par URL directe ; il n'y a plus de retour à l'historique).
+7. Lien contextuel, détail utilisateur et réservation : même test avec `/users/<UUID inexistant>` puis `/reservations/<UUID inexistant>`.
+   Attendu : « Retour aux utilisateurs » mène à `/users`, « Retour aux réservations » mène à `/reservations`.
+8. Lien « Retour à l'accueil » : ouvrir `/route-inconnue`, cliquer sur « Retour à l'accueil ».
+   Attendu : redirection vers `/`. Un utilisateur sans la permission de la liste visée peut voir une seconde page introuvable (comportement voulu, sans fuite).
 9. Détail normal : ouvrir le détail d'un véhicule, d'un utilisateur, d'une réservation existants de son entreprise.
    Attendu : aucun toast, toutes les informations et les actions habituelles s'affichent (pour un véhicule : ses réservations aussi).
 
@@ -165,9 +165,11 @@ URL inconnues (route `**`) :
 17. Sans session (fenêtre privée), ouvrir `http://localhost/n-importe-quoi`.
     Attendu : redirection vers `/login` (aucune page 404 visible sans session).
 18. Connecté, ouvrir `http://localhost/n-importe-quoi`.
-    Attendu : header, puis page « Page introuvable » avec « Retour » et « Accueil », URL inchangée.
+    Attendu : header, puis page « Page introuvable » avec le lien « Retour à l'accueil », URL inchangée.
 19. Au clavier : arriver sur la page 404 (URL inconnue, puis un id inexistant `/vehicles/00000000-0000-4000-8000-000000000000`, idem pour `/users/...` et `/reservations/...`), appuyer sur Tab.
-    Attendu : le focus est sur le titre « Page introuvable » à l'arrivée (contour visible ou lecteur d'écran qui l'annonce) ; le premier Tab va ensuite au premier élément interactif.
+    Attendu : le focus est sur le titre « Page introuvable » à l'arrivée (contour visible ou lecteur d'écran qui l'annonce) ; le premier Tab atteint le lien de retour (contour visible), Entrée l'active.
+20. Mobile : afficher la page 404 sur un écran étroit (mode appareil du navigateur, ~375 px).
+    Attendu : la carte reste centrée et lisible, sans défilement horizontal, le lien de retour est entièrement visible et cliquable.
 
 API coupée :
 

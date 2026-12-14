@@ -3,7 +3,7 @@
 <main class="min-h-screen py-8 px-4 bg-gray-100">
   <div class="max-w-3xl mx-auto">
     @if (loadState() === 'notFound') {
-      <app-not-found />
+      <app-not-found backLink="/users" backLabel="Retour aux utilisateurs" />
     } @else if (loadState() === 'ok') {
       <!-- Barre de navigation -->
       <div class="flex items-center justify-between mb-6">

@@ -215,6 +215,17 @@ describe('app routes', () => {
       },
     );
 
+    it('links back to the home page on an unknown route', async () => {
+      await visit('/this-page-does-not-exist');
+
+      const link = notFoundBlock()?.querySelector<HTMLAnchorElement>(
+        'a[data-testid="not-found-back"]',
+      );
+      expect(link).toBeTruthy();
+      expect(link!.getAttribute('href')).toBe('/');
+      expect(link!.textContent?.trim()).toBe("Retour à l'accueil");
+    });
+
     // La page garde la mise en page habituelle : en-tête puis contenu
     it('wraps the not-found block with the header and a main area', async () => {
       await visit('/this-page-does-not-exist');

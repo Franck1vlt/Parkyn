@@ -150,6 +150,19 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       expect(document.activeElement).toBe(title);
     });
 
+    it.each([403, 404])('links back to the vehicles list on a %i', async (status: number) => {
+      await open();
+
+      answerVehicle(status);
+
+      const link = byId('not-found')?.querySelector<HTMLAnchorElement>(
+        'a[data-testid="not-found-back"]',
+      );
+      expect(link).toBeTruthy();
+      expect(link!.getAttribute('href')).toBe('/vehicles');
+      expect(link!.textContent?.trim()).toBe('Retour aux véhicules');
+    });
+
     // Le statut est déclaré géré : l'intercepteur ne toaste pas
     it.each([403, 404])('shows no toast on a %i', async (status: number) => {
       await open();

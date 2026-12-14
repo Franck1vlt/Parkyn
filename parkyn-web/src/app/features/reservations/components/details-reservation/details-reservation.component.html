@@ -1,7 +1,7 @@
 <app-header />
 <main class="min-h-screen py-8 px-4 bg-gray-100">
   @if (loadState() === 'notFound') {
-    <app-not-found />
+    <app-not-found backLink="/reservations" backLabel="Retour aux réservations" />
   } @else if (loadState() === 'ok') {
     <div class="max-w-3xl mx-auto">
       <!-- Barre de navigation -->

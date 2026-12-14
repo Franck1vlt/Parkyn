@@ -147,6 +147,19 @@ describe('DetailsUserComponent with the real ErrorInterceptor', () => {
       expect(document.activeElement).toBe(title);
     });
 
+    it.each([403, 404])('links back to the users list on a %i', async (status: number) => {
+      await open();
+
+      answerUser(status);
+
+      const link = byId('not-found')?.querySelector<HTMLAnchorElement>(
+        'a[data-testid="not-found-back"]',
+      );
+      expect(link).toBeTruthy();
+      expect(link!.getAttribute('href')).toBe('/users');
+      expect(link!.textContent?.trim()).toBe('Retour aux utilisateurs');
+    });
+
     // Le statut est déclaré géré : l'intercepteur ne toaste pas
     it.each([403, 404])('shows no toast on a %i', async (status: number) => {
       await open();

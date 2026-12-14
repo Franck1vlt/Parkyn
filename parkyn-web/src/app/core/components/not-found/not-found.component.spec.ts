@@ -1,7 +1,6 @@
-import { Location } from '@angular/common';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { NotFoundComponent } from './not-found.component';
 
 @Component({ template: '' })
@@ -9,30 +8,15 @@ class PageStubComponent {}
 
 describe('NotFoundComponent', () => {
   let fixture: ComponentFixture<NotFoundComponent>;
-  let router: Router;
-  let back: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [NotFoundComponent],
-      providers: [
-        provideRouter([
-          { path: '', component: PageStubComponent },
-          { path: 'a', component: PageStubComponent },
-          { path: 'b', component: PageStubComponent },
-        ]),
-      ],
+      providers: [provideRouter([{ path: '', component: PageStubComponent }])],
     }).compileComponents();
 
-    router = TestBed.inject(Router);
-    // Retour arrière simulé : on vérifie l'appel, pas le navigateur
-    back = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => {});
     fixture = TestBed.createComponent(NotFoundComponent);
     fixture.detectChanges();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   function host(): HTMLElement {
@@ -43,10 +27,14 @@ describe('NotFoundComponent', () => {
     return host().querySelector<HTMLElement>('[data-testid="not-found"]');
   }
 
-  function buttonLabelled(label: string): HTMLButtonElement | undefined {
-    return Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(
-      (button: HTMLButtonElement) => button.textContent?.trim() === label,
+  function backLinks(): HTMLAnchorElement[] {
+    return Array.from(
+      host().querySelectorAll<HTMLAnchorElement>('a[data-testid="not-found-back"]'),
     );
+  }
+
+  function backLink(): HTMLAnchorElement | null {
+    return host().querySelector<HTMLAnchorElement>('a[data-testid="not-found-back"]');
   }
 
   it('shows the title inside the not-found block', () => {
@@ -73,51 +61,57 @@ describe('NotFoundComponent', () => {
     expect(root()!.textContent).toContain("Cette page est introuvable ou vous n'y avez pas accès.");
   });
 
-  it('offers exactly the Retour and Accueil buttons', () => {
-    const labels = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).map(
-      (button: HTMLButtonElement) => button.textContent?.trim(),
-    );
+  it('links back to the home page by default', () => {
+    const link = backLink();
 
-    expect(labels).toEqual(['Retour', 'Accueil']);
+    expect(link).not.toBeNull();
+    expect(link!.getAttribute('href')).toBe('/');
   });
 
-  it('goes back in history on Retour when the app has a previous page', async () => {
-    await router.navigateByUrl('/a');
-    await router.navigateByUrl('/b');
-    // Préalable : le routeur connaît bien une page précédente
-    expect(router.lastSuccessfulNavigation()?.previousNavigation).not.toBeNull();
-
-    const button = buttonLabelled('Retour');
-    expect(button).toBeDefined();
-    button!.click();
-    await fixture.whenStable();
-
-    expect(back).toHaveBeenCalledTimes(1);
-    expect(router.url).toBe('/b');
+  it('labels the default link "Retour à l\'accueil"', () => {
+    expect(backLink()?.textContent?.trim()).toBe("Retour à l'accueil");
   });
 
-  it('goes to the home page on Retour when the page was opened directly', async () => {
-    await router.navigateByUrl('/b');
-    // Préalable : première page de l'application, aucune page précédente
-    expect(router.lastSuccessfulNavigation()?.previousNavigation).toBeNull();
+  it('uses the given backLink and backLabel', () => {
+    fixture.componentRef.setInput('backLink', '/vehicles');
+    fixture.componentRef.setInput('backLabel', 'Retour aux véhicules');
+    fixture.detectChanges();
 
-    const button = buttonLabelled('Retour');
-    expect(button).toBeDefined();
-    button!.click();
-
-    await vi.waitFor(() => expect(router.url).toBe('/'));
-    expect(back).not.toHaveBeenCalled();
+    const link = backLink();
+    expect(link).not.toBeNull();
+    expect(link!.getAttribute('href')).toBe('/vehicles');
+    expect(link!.textContent?.trim()).toBe('Retour aux véhicules');
   });
 
-  it('goes to the home page on Accueil even when a previous page exists', async () => {
-    await router.navigateByUrl('/a');
-    await router.navigateByUrl('/b');
+  it('offers a single back link and no button', () => {
+    expect(backLinks()).toHaveLength(1);
+    expect(host().querySelectorAll('button')).toHaveLength(0);
+  });
 
-    const button = buttonLabelled('Accueil');
-    expect(button).toBeDefined();
-    button!.click();
+  // Le lien reste atteignable au clavier : href présent et hors tabindex négatif
+  it('keeps the back link in the tab order', () => {
+    const link = backLink();
 
-    await vi.waitFor(() => expect(router.url).toBe('/'));
-    expect(back).not.toHaveBeenCalled();
+    expect(link).not.toBeNull();
+    expect(link!.getAttribute('href')).toBeTruthy();
+    expect(link!.getAttribute('tabindex')).not.toBe('-1');
+  });
+
+  it('places the back link after the title', () => {
+    const title = root()!.querySelector('h1')!;
+    const link = backLink();
+
+    expect(link).not.toBeNull();
+    expect(title.compareDocumentPosition(link!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Le décor est masqué aux lecteurs d'écran, le titre et le lien restent lus
+  it('hides decorative elements from assistive technology', () => {
+    const link = backLink();
+
+    expect(root()!.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(0);
+    expect(link).not.toBeNull();
+    expect(link!.closest('[aria-hidden="true"]')).toBeNull();
+    expect(root()!.querySelector('h1')!.closest('[aria-hidden="true"]')).toBeNull();
   });
 });
