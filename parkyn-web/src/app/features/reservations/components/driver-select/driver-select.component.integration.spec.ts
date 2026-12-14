@@ -137,6 +137,22 @@ describe('DriverSelectComponent with the real ErrorInterceptor', () => {
     },
   );
 
+  it.each([0, 500])(
+    'sends a new request when the same query is typed again after a failure with a %i',
+    async (status: number) => {
+      await search('ma');
+      fail('ma', status);
+      drainUnhandledErrors();
+
+      await search('ma');
+      succeed('ma', [marie]);
+
+      expect(resultLabels()).toEqual(['MM Marie Martin']);
+      expect(errorText()).toBeNull();
+      expect(host().textContent).not.toContain('Recherche...');
+    },
+  );
+
   it('clears the previous results when a following search fails', async () => {
     await search('ma');
     succeed('ma', [marie]);

@@ -172,7 +172,13 @@ Notifications du header :
    Attendu : aucune requête `/notifications` ne part sur `/login`.
 9. Avec une notification non lue, `docker compose stop api`, puis la marquer comme lue.
    Attendu : toast global « Serveur injoignable », la notification reste non lue. Idem pour « Tout marquer comme lu ».
-10. Question Q-S8 (en attente) : si l'API répond `403` aux notifications, le toast « Accès refusé » revient à chaque rechargement. Constat à noter, pas de test possible sans changer les droits.
+10. Après un `403` sur les notifications (Q-S8, option b), le rechargement automatique s'arrête jusqu'à la réouverture du menu ou au rechargement de la page. Pas de test possible sans changer les droits ; couvert par les tests automatiques.
+11. (F10, 2026-12-14) Recharger la page, onglet Network filtré sur `notifications`, puis naviguer entre plusieurs pages pendant plus de 2 minutes.
+    Attendu : une seule requête `/notifications` au chargement, puis une toutes les 2 minutes, quelles que soient les pages visitées.
+12. (F10) Reprendre les étapes 1 et 2 (API coupée, recherche en échec), `docker compose start api` puis `docker compose restart nginx`, puis retaper exactement la même recherche (véhicule, conducteur) sans la modifier.
+    Attendu : la requête repart et les résultats s'affichent (à confirmer : le blocage d'origine n'a pas pu être reproduit).
+13. (F10) Se déconnecter, puis se connecter avec un autre utilisateur.
+    Attendu : aucune notification de l'utilisateur précédent, ni dans le menu ni dans le compteur.
 
 ## F4 : toasts d'erreur, header silencieux, accessibilité
 

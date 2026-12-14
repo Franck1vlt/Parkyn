@@ -262,20 +262,6 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     },
   );
 
-  it('stops the refresh interval of a header once it is destroyed', async () => {
-    const first = createHeader();
-    answerList([], first);
-    first.destroy();
-    fixture = createHeader();
-    answerList([]);
-
-    await vi.advanceTimersByTimeAsync(REFRESH_MS);
-
-    const requests = httpMock.match(isList);
-    requests.forEach((r: TestRequest) => r.flush([]));
-    expect(requests).toHaveLength(1);
-  });
-
   it.each([0, 500])(
     'shows the load error and not the empty text when the first load fails with a %i',
     (status: number) => {
@@ -524,19 +510,6 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     expect(show).toHaveBeenLastCalledWith('Erreur serveur interne');
   });
 
-  it('stays silent in a header recreated during an outage', () => {
-    const first = createHeader();
-    answerList(500, first);
-    first.destroy();
-
-    fixture = createHeader();
-    const requests = answerList(500);
-
-    expect(isQuiet(requests[0])).toBe(true);
-    expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('Erreur serveur interne');
-  });
-
   it('keeps the inline load error visible while the global toast is silenced', async () => {
     fixture = createHeader();
     answerList(500);
@@ -610,6 +583,81 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
       expect(consoleLog).not.toHaveBeenCalled();
     },
   );
+
+  describe('HeaderComponent shared notifications across pages', () => {
+    // Referme toutes les requêtes de liste en attente et renvoie leur nombre
+    function drainList(): number {
+      const requests = httpMock.match(isList);
+      requests.forEach((r: TestRequest) => r.flush([]));
+      return requests.length;
+    }
+
+    it('sends no GET when a new header replaces the previous one', () => {
+      const first = createHeader();
+      answerList([unread1], first);
+      first.destroy();
+
+      fixture = createHeader();
+
+      expect(httpMock.match(isList)).toHaveLength(0);
+    });
+
+    it('shows the already loaded list and badge in the new header without any request', () => {
+      const first = createHeader();
+      answerList([unread1, read3], first);
+      first.destroy();
+
+      fixture = createHeader();
+      expect(badge()).toBe('1');
+      expect(httpMock.match(isList)).toHaveLength(0);
+
+      // L'ouverture du menu lance un rechargement : la liste est déjà affichée pendant ce temps
+      openMenu();
+      expect(itemLabels()).toHaveLength(2);
+      expect(itemLabels()[0]).toContain('Nouvelle réservation');
+      answerList([unread1, read3]);
+    });
+
+    it('keeps a single 2 minutes timer when two headers exist at the same time', async () => {
+      const first = createHeader();
+      answerList([], first);
+      createHeader();
+      drainList();
+
+      await vi.advanceTimersByTimeAsync(REFRESH_MS);
+
+      expect(drainList()).toBe(1);
+    });
+
+    it('keeps the periodic reload running after the header is destroyed', async () => {
+      const first = createHeader();
+      answerList([], first);
+      first.destroy();
+
+      await vi.advanceTimersByTimeAsync(REFRESH_MS);
+      const requests = httpMock.match(isList);
+      requests.forEach((r: TestRequest) => r.flush([unread1]));
+      expect(requests).toHaveLength(1);
+
+      // Le rechargement fait sans header est visible dans le header suivant
+      fixture = createHeader();
+      expect(badge()).toBe('1');
+    });
+
+    it('shows the read state set in one header in the next header', () => {
+      openWithLoaded([unread1, unread2]);
+      items()[0].click();
+      httpMock.expectOne(isMarkOne('n1')).flush(null);
+      fixture.detectChanges();
+      expect(badge()).toBe('1');
+      fixture.destroy();
+
+      fixture = createHeader();
+
+      expect(badge()).toBe('1');
+      expect(httpMock.match(isList)).toHaveLength(0);
+    });
+  });
 });
 
 describe('HeaderComponent navigation links by permission', () => {

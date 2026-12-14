@@ -3,7 +3,6 @@ import { Component, EventEmitter, OnDestroy, OnInit, Output, signal } from '@ang
 import {
   catchError,
   debounceTime,
-  distinctUntilChanged,
   EMPTY,
   filter,
   Observable,
@@ -36,6 +35,8 @@ import {
 export class AgentSelectComponent implements OnInit, OnDestroy {
   private searchSubject = new Subject<string>();
   private destroy$ = new Subject<void>();
+  // Dernière saisie lancée ; null après un échec pour autoriser le même texte
+  private lastQuery: string | null = null;
   selectedAgentName = '';
   // Signaux : l'application est sans zone, seuls eux déclenchent un nouveau rendu
   filteredAgents = signal<UserResponse[]>([]);
@@ -58,7 +59,12 @@ export class AgentSelectComponent implements OnInit, OnDestroy {
     this.searchSubject
       .pipe(
         debounceTime(200),
-        distinctUntilChanged(),
+        // Ignore une saisie identique à la précédente, sauf après un échec (lastQuery remis à null)
+        filter((query) => {
+          if (query === this.lastQuery) return false;
+          this.lastQuery = query;
+          return true;
+        }),
         filter((query) => query.length >= 2),
         tap(() => {
           this.isLoading.set(true);
@@ -88,6 +94,7 @@ export class AgentSelectComponent implements OnInit, OnDestroy {
 
   // Vide les résultats, affiche l'erreur et ne toaste que les statuts gérés (le reste : intercepteur)
   private onSearchError(error: unknown): Observable<never> {
+    this.lastQuery = null;
     this.isLoading.set(false);
     this.hasSearchError.set(true);
     this.filteredAgents.set([]);

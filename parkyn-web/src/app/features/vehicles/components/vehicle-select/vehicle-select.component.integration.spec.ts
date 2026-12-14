@@ -147,6 +147,22 @@ describe('VehicleSelectComponent with the real ErrorInterceptor', () => {
     },
   );
 
+  it.each([0, 500])(
+    'sends a new request when the same query is typed again after a failure with a %i',
+    async (status: number) => {
+      await search('cl');
+      fail('cl', status);
+      drainUnhandledErrors();
+
+      await search('cl');
+      succeed('cl', [clio]);
+
+      expect(resultLabels()).toEqual(['RC Renault Clio (AB-123-CD)']);
+      expect(errorText()).toBeNull();
+      expect(host().textContent).not.toContain('Recherche...');
+    },
+  );
+
   it('clears the previous results when a following search fails', async () => {
     await search('cl');
     succeed('cl', [clio]);

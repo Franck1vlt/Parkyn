@@ -32,6 +32,7 @@ Vocabulaire : « D2-4 », « D2-5 », « D2-6 » sont des sous-parties de la tâ
 - [x] F7 D4 page « Mes sessions » (dépend de F6 pour le routage) : une carte par appareil (système et navigateur en clair, ex. « Windows · Chrome », « iOS · iPhone · Safari », « Android · Samsung Internet »), « Connecté le », badge « Cet appareil » ; pas d'adresse IP sur la page en production (visible seulement en développement, hors production) ; révocation appareil par appareil ou de tous les autres appareils, avec confirmation ; pas de bouton sur l'appareil courant (logout du menu) ; échec de chargement en ligne, toast si la révocation échoue
 - [x] F8 403 « Accès refusé » au premier chargement de `/login` : décision de Franck (option a) : `restoreSession()` n'appelle pas `POST /auth/refresh` quand le cookie `XSRF-TOKEN` est absent (aucune session ne peut exister)
 - [x] F9 Alignement front sur le Contract (fait le 2026-12-11, front seul, aucun changement d'API). T1 : mot de passe de `new-user` de 12 à 128 caractères, espaces seuls refusés (« Le mot de passe ne peut pas être composé uniquement d'espaces. »). T2 : `RESERVED` retiré du front (filtre et libellés des véhicules) ; les badges sont conservés et un statut inconnu s'affiche « Statut inconnu ». T3 : `hasRole` / `getRole` supprimés d'`AuthService` ; liste des utilisateurs complète seulement avec `user:roles:assign`, sinon `getDrivers` ; `new-user` : rôle prérempli `DRIVER` sans `user:roles:assign` ; profil : 6 cartes selon les permissions réelles (`vehicle:update`, `reservation:create:all`, `user:create`, `user:update`, `user:status:update`, `roles:manage`), l'AGENT en voit désormais 5. T4 : modale « Modifier » de `details-user` réparée (champs mot de passe retirés, `PATCH` des seuls champs modifiés, `400` en ligne ou en alerte, `403` / `404` en toast `WRITE_DENIED` avec redirection vers `/users` après un `404`, `409` « Cette modification est impossible dans l'état actuel de l'utilisateur. », accessibilité de dialogue, libellé « Rôle », rôle toujours en texte libre, prénom et nom requis, code mort du mot de passe retiré). Le tableau de bord n'est PAS modifié (voir « Hors lot 1a »). Suite front : 61 fichiers, 1409 tests verts, `prettier --check src` OK, `ng build` OK (avertissement de budget 547 kB pour 500 kB, déjà noté). Relecture : validé
+- [x] F10 Notifications uniques et recherche après panne (fait le 2026-12-14, front seul, aucun changement d'API ; issu des tests manuels D2-6, voir « Retours des tests manuels (2026-12-14) »). (1) `GET /notifications` part une seule fois au démarrage puis toutes les 2 minutes pour toute l'application : l'état (liste, `loadFailed`, `unreadCount`) et UN SEUL minuteur vivent dans `NotificationService` (racine) ; le header n'est qu'un affichage (`start()` idempotent, `load()` à l'ouverture du menu) ; `reset()` (fin de session) arrête le minuteur et vide l'état ; un compteur de requêtes ignore les réponses périmées (arrivée après `reset()` ou après une réponse plus récente : pas de fuite entre utilisateurs). Règles inchangées : toast à la première panne seulement, arrêt des chargements périodiques après un `403` jusqu'à la réouverture du menu ou `reset()`. (2) `vehicle-select`, `driver-select`, `agent-select` : après un échec de recherche, retaper la même saisie relance la requête (`distinctUntilChanged` remplacé par un filtre sur `lastQuery`, remis à `null` dans `onSearchError`). Le planner n'a pas pu reproduire le blocage à la main : il est attribué à ce mécanisme, À CONFIRMER par Franck en test manuel. Suite front : 62 fichiers, 1429 tests verts (timeouts isolés dus à la charge de la machine, les specs passent seuls), `prettier --check src` OK, `ng build` OK (avertissement de budget connu). Tests des sélecteurs sur les statuts 0 et 500 seulement (le `429` n'est pas géré par les specs voisins). Relecture : validé (1re passe « à reprendre » pour la réponse tardive après `reset()`, corrigée avec 3 tests)
 
 ## Décisions de Franck (D2-5, 2026-12-03)
 
@@ -89,8 +90,36 @@ Produit :
 - [x] Q-P1 Remise des clés : champ kilométrage libre, message en ligne si inférieur au kilométrage du véhicule (appliqué par défaut)
 - [x] Q-P8 Libellés des 6 statuts de réservation : le champ `status` n'est utilisé que pour choisir les actions affichées, aucun badge de statut n'est ajouté (l'affichage du statut reste hors lot 1a)
 
+## Retours des tests manuels (2026-12-14)
+
+FRONT, à faire :
+- [ ] Bouton de connexion : verrou anti double clic (plan à valider par Franck : touche à l'authentification)
+- [ ] Tri des sessions : appareil courant en premier, sans doublon, puis du plus récent au plus ancien
+- [ ] Page 404 : design, et lien de retour contextuel (« Retour aux véhicules ») pour une page de détail
+- [ ] Nom de l'organisation dans le profil (dépend du backend : nom du tenant dans `GET /auth/me`)
+- [x] F8 : décidé option a. Le `401` du refresh au F5 est voulu (`XSRF-TOKEN` est recréé par Spring après le logout), rien à changer
+
+BACKEND (confié à la session backend par Franck) :
+- [ ] Plafond de 10 sessions par utilisateur, avec révocation de la plus ancienne
+- [ ] Pas de réutilisation de session par appareil
+- [ ] Jeu de données de dev (profil `dev`) : mot de passe dans `DEV_SEED_PASSWORD`, que Franck met dans `.env` ; exemple dans `.env.example`
+- [ ] Nom du tenant dans `GET /auth/me`
+- [ ] Test « une session révoquée garde son access token jusqu'à 15 min »
+- [ ] Timeout nginx réduit
+- [ ] Vérifier le logout : la session disparaît de la liste
+- [ ] IP de session
+
+CLOS :
+- [x] « Accès après 15 min » : expliqué par `JWT_EXPIRATION_MS=3600000` dans le `.env` local de Franck (pas un bug)
+- [x] Flèche droite dans la modale : rien à changer
+
+IDÉE :
+- [ ] Agent `qa-tester` : trouve et documente les bugs et les failles, ne corrige pas ; lié au profil `dev` et à son jeu de données
+
 ## Hors lot 1a (noté)
 
+- Front (F10) : `NotificationService.start()` ne vérifie pas la session ; le header n'est monté que derrière `AuthGuard`, donc sans effet aujourd'hui
+- Front (F10) : une réponse plus récente en erreur laisse l'ancienne liste affichée avec `loadFailed = true`
 - Budget du bundle initial dépassé : `npm run build` avertit (536,55 kB pour 500 kB, 547 kB après F9), le build passe ; à traiter (découpage ou budget) hors lot 1a
 - Front (F9) : `DashboardComponent.isAdmin` lit encore `currentUser.role` ; une variante par `dashboard:read:all` casse l'AGENT (3 tests, démontré). À traiter plus tard : permission dédiée ou indicateur côté backend
 - Front (F9) : `UsersService.getDrivers` reste utilisé pour les profils sans `user:roles:assign` (liste des conducteurs seulement, sans pagination ni filtre)

@@ -140,6 +140,22 @@ describe('AgentSelectComponent with the real ErrorInterceptor', () => {
     },
   );
 
+  it.each([0, 500])(
+    'sends a new request when the same query is typed again after a failure with a %i',
+    async (status: number) => {
+      await search('al');
+      fail('al', status);
+      drainUnhandledErrors();
+
+      await search('al');
+      succeed('al', [alice]);
+
+      expect(resultLabels()).toEqual(['AL Alice Lemaire']);
+      expect(errorText()).toBeNull();
+      expect(host().textContent).not.toContain('Recherche...');
+    },
+  );
+
   it('clears the previous results when a following search fails', async () => {
     await search('al');
     succeed('al', [alice]);
