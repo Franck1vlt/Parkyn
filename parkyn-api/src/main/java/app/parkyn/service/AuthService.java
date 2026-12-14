@@ -2,6 +2,7 @@ package app.parkyn.service;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -30,6 +31,7 @@ import app.parkyn.security.JwtService;
 import app.parkyn.security.RateLimiter;
 import app.parkyn.security.SessionTokens;
 import app.parkyn.tenant.Tenants;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -60,6 +62,9 @@ public class AuthService {
     @Value("${parkyn.session.reuse-grace}")
     private Duration reuseGrace;
 
+    @Value("${parkyn.session.max-active-per-user}")
+    private int maxActivePerUser;
+
     @Value("${parkyn.frontend-url}")
     private String frontendUrl;
 
@@ -70,8 +75,34 @@ public class AuthService {
         );
         User user = userRepository.findByEmail(User.normalizeEmail(request.email())).orElseThrow();
 
+        // Verrou sur l'utilisateur : deux logins simultanés comptent et évincent l'un après l'autre
+        userRepository.findByIdForUpdate(user.getId()).orElseThrow();
+
         // Chaque login ouvre une nouvelle famille de sessions
-        return openSession(user, UUID.randomUUID(), client);
+        UUID familyId = UUID.randomUUID();
+        AuthTokens tokens = openSession(user, familyId, client);
+        evictOldestFamilies(user, familyId);
+        return tokens;
+    }
+
+    // Garde au plus maxActivePerUser familles actives : la famille du login compte et n'est jamais évincée
+    private void evictOldestFamilies(User user, UUID currentFamilyId) {
+        OffsetDateTime now = OffsetDateTime.now();
+        List<UUID> others = userSessionRepository.findActiveFamiliesOldestFirst(user, currentFamilyId, now);
+        int excess = others.size() + 1 - maxActivePerUser;
+        // Même révocation que celle faite par l'utilisateur : l'appareil évincé reçoit le 401 habituel
+        for (int i = 0; i < excess; i++) {
+            userSessionRepository.revokeFamilyOfUser(others.get(i), user, now);
+        }
+    }
+
+    // Plafond < 1 : erreur de configuration, l'application refuse de démarrer
+    @PostConstruct
+    void validateMaxActivePerUser() {
+        if (maxActivePerUser < 1) {
+            throw new IllegalStateException(
+                "parkyn.session.max-active-per-user doit être supérieur ou égal à 1 (valeur : " + maxActivePerUser + ")");
+        }
     }
 
     // SessionRejectedException : refus après révocation, la transaction est validée (pas de rollback)

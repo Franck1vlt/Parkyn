@@ -25,6 +25,11 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     @Query(value = "SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(:email))", nativeQuery = true)
     boolean existsByEmailInAnyTenant(@Param("email") String email);
 
+    // Verrou d'écriture sur la ligne de l'utilisateur jusqu'à la fin de la transaction : sérialise ses logins simultanés
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") UUID id);
+
     @Query("""
     SELECT DISTINCT u
     FROM User u

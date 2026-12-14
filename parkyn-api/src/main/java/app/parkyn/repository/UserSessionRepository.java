@@ -19,6 +19,17 @@ public interface UserSessionRepository extends JpaRepository<UserSession, UUID> 
     // Session active de chaque famille (une seule par famille après rotation), la plus récente d'abord
     List<UserSession> findByUserAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(User user, OffsetDateTime now);
 
+    // Familles actives de l'utilisateur hors famille conservée, de la plus ancienne à la plus récente.
+    // Dernière activité = création de la session active (dernier refresh) ; égalité départagée par family_id, trié par PostgreSQL
+    @Query("""
+        select s.familyId from UserSession s
+        where s.user = :user and s.familyId <> :keptFamilyId and s.revokedAt is null and s.expiresAt > :now
+        group by s.familyId
+        order by max(s.createdAt), s.familyId
+        """)
+    List<UUID> findActiveFamiliesOldestFirst(@Param("user") User user, @Param("keptFamilyId") UUID keptFamilyId,
+                                             @Param("now") OffsetDateTime now);
+
     // Date de connexion de chaque famille : création de sa première session. Lignes [family_id, min(created_at)]
     @Query("select s.familyId, min(s.createdAt) from UserSession s where s.user = :user and s.familyId in :familyIds group by s.familyId")
     List<Object[]> findFamilyStarts(@Param("user") User user, @Param("familyIds") List<UUID> familyIds);
