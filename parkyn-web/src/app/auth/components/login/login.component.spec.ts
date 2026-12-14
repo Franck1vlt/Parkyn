@@ -1,14 +1,14 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { LoginComponent } from './login.component';
 
 describe('LoginComponent', () => {
   let fixture: ComponentFixture<LoginComponent>;
   let navigate: ReturnType<typeof vi.spyOn>;
-  const auth = { login: vi.fn(), currentUserDetails: vi.fn() };
+  const auth = { login: vi.fn(), currentUserDetails: vi.fn(), logout: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -191,5 +191,97 @@ describe('LoginComponent', () => {
     submitAndRender();
 
     expect(alerts()).toHaveLength(0);
+  });
+
+  // --- Verrou anti double envoi ---
+
+  function submitButton(): HTMLButtonElement {
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    );
+    expect(button).not.toBeNull();
+    return button as HTMLButtonElement;
+  }
+
+  // Deux soumissions pendant que le login est en attente ne lancent qu'une requête
+  it('calls login only once when submitted twice while the login is pending', () => {
+    auth.login.mockReturnValue(new Subject());
+    fill('jean@parkyn.app', 'secret');
+
+    submit();
+    submit();
+
+    expect(auth.login).toHaveBeenCalledTimes(1);
+  });
+
+  // Le verrou couvre aussi le chargement du profil, pas seulement le login
+  it('ignores a submit while the profile is loading', () => {
+    auth.login.mockReturnValue(of({}));
+    auth.currentUserDetails.mockReturnValue(new Subject());
+    fill('jean@parkyn.app', 'secret');
+
+    submit();
+    submit();
+
+    expect(auth.login).toHaveBeenCalledTimes(1);
+    expect(auth.currentUserDetails).toHaveBeenCalledTimes(1);
+  });
+
+  // Pendant l'envoi : bouton désactivé, occupé et libellé « Connexion… »
+  it('disables the submit button and flags it busy while sending', () => {
+    auth.login.mockReturnValue(new Subject());
+    expect(submitButton().disabled).toBe(false);
+    expect(submitButton().hasAttribute('aria-busy')).toBe(false);
+    expect(submitButton().textContent?.trim()).toBe('Se connecter');
+
+    fill('jean@parkyn.app', 'secret');
+    submit();
+    fixture.detectChanges();
+
+    expect(submitButton().disabled).toBe(true);
+    expect(submitButton().getAttribute('aria-busy')).toBe('true');
+    expect(submitButton().textContent?.trim()).toBe('Connexion…');
+  });
+
+  // Après chaque type d'échec, le formulaire est libéré et accepte une saisie modifiée
+  it.each([401, 429, 0, 500])(
+    'unlocks the form and resends the edited values after a %i',
+    (status) => {
+      const first = new Subject();
+      const second = new Subject();
+      auth.login.mockReturnValueOnce(first).mockReturnValueOnce(second);
+      fill('jean@parkyn.app', 'mauvais');
+
+      submit();
+      fixture.detectChanges();
+      expect(submitButton().disabled).toBe(true);
+      expect(submitButton().getAttribute('aria-busy')).toBe('true');
+
+      first.error(new HttpErrorResponse({ status }));
+      fixture.detectChanges();
+      expect(submitButton().disabled).toBe(false);
+      expect(submitButton().hasAttribute('aria-busy')).toBe(false);
+
+      fill('jean@parkyn.app', 'corrige');
+      submit();
+
+      expect(auth.login).toHaveBeenCalledTimes(2);
+      expect(auth.login).toHaveBeenLastCalledWith('jean@parkyn.app', 'corrige');
+    },
+  );
+
+  // Login réussi mais profil en erreur : la session créée est révoquée et le formulaire libéré
+  it('unlocks the form and logs out when loading the profile fails', () => {
+    auth.login.mockReturnValue(of({}));
+    auth.currentUserDetails.mockReturnValue(httpError(500));
+    fill('jean@parkyn.app', 'secret');
+
+    submit();
+    fixture.detectChanges();
+
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(submitButton().disabled).toBe(false);
+    expect(submitButton().hasAttribute('aria-busy')).toBe(false);
   });
 });

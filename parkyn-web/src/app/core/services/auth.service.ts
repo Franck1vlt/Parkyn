@@ -15,7 +15,7 @@ import {
   throwError,
 } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { HANDLED_BY_SCREEN, HANDLED_STATUSES } from '../interceptors/error-handling';
+import { HANDLED_BY_SCREEN, HANDLED_STATUSES, QUIET_ERRORS } from '../interceptors/error-handling';
 import { NotificationService } from './notifications.service';
 
 export type Role = 'ADMIN' | 'AGENT' | 'DRIVER';
@@ -130,14 +130,16 @@ export class AuthService {
     );
   }
 
-  logout(): void {
+  logout(quiet = false): void {
     // Sans session, rien à révoquer côté serveur
     if (!this.hasSession()) {
       this.router.navigate(['/login']);
       return;
     }
+    // quiet : pas de second toast si une autre erreur vient déjà d'être signalée
+    const context = new HttpContext().set(QUIET_ERRORS, quiet);
     this.http
-      .post<void>(`${this.API_URL}/logout`, {})
+      .post<void>(`${this.API_URL}/logout`, {}, { context })
       // Un refresh refusé pendant le logout a déjà effacé la session et redirigé
       .pipe(
         finalize(() => {

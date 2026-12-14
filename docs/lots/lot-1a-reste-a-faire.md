@@ -93,7 +93,7 @@ Produit :
 ## Retours des tests manuels (2026-12-14)
 
 FRONT, à faire :
-- [ ] Bouton de connexion : verrou anti double clic (plan à valider par Franck : touche à l'authentification)
+- [x] Bouton de connexion : verrou anti double clic (retour du test manuel F7 : plusieurs clics créaient plusieurs sessions). Fait le 2026-12-14, front seul, aucun changement d'API. Décisions de Franck : verrou (`isSubmitting`) sur toute la chaîne `POST /auth/login` puis `GET /auth/me`, libéré dans tous les cas (succès ou échec) ; bouton `[disabled]`, `aria-busy="true"` seulement pendant l'envoi, libellé « Connexion… ». Option B : login réussi puis `/me` en échec (0 ou 5xx) : `AuthService.logout(true)` révoque la session serveur et vide la session locale, un seul toast (celui de `/me`) grâce à `QUIET_ERRORS` sur le `POST /auth/logout` ; le logout manuel du header est inchangé (`logout()`, non silencieux). Limite assumée : le front ne protège pas contre deux onglets ou un script, la vraie protection est le plafond de 10 sessions du backend. Tests : 141 verts (login, `auth.service`, header), `prettier --check` OK, specs figés inchangés. Relecture : validé
 - [ ] Tri des sessions : appareil courant en premier, sans doublon, puis du plus récent au plus ancien
 - [ ] Page 404 : design, et lien de retour contextuel (« Retour aux véhicules ») pour une page de détail
 - [ ] Nom de l'organisation dans le profil (dépend du backend : nom du tenant dans `GET /auth/me`)
@@ -120,6 +120,7 @@ IDÉE :
 
 - Front (F10) : `NotificationService.start()` ne vérifie pas la session ; le header n'est monté que derrière `AuthGuard`, donc sans effet aujourd'hui
 - Front (F10) : une réponse plus récente en erreur laisse l'ancienne liste affichée avec `loadFailed = true`
+- Front (verrou du login, 2026-12-14, mineur de la relecture) : après un `/me` en échec, la session locale n'est effacée qu'à la réponse du `POST /auth/logout` ; si l'utilisateur relance un login qui aboutit avant cette réponse, le `finalize` du logout efface la nouvelle session. Fenêtre très étroite (exige une panne de `/me`), pas de test, non traité
 - Budget du bundle initial dépassé : `npm run build` avertit (536,55 kB pour 500 kB, 547 kB après F9), le build passe ; à traiter (découpage ou budget) hors lot 1a
 - Front (F9) : `DashboardComponent.isAdmin` lit encore `currentUser.role` ; une variante par `dashboard:read:all` casse l'AGENT (3 tests, démontré). À traiter plus tard : permission dédiée ou indicateur côté backend
 - Front (F9) : `UsersService.getDrivers` reste utilisé pour les profils sans `user:roles:assign` (liste des conducteurs seulement, sans pagination ni filtre)

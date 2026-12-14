@@ -91,9 +91,11 @@
       <div>
         <button
           type="submit"
-          class="flex w-full justify-center rounded-md bg-orange-500 px-3 py-1.5 text-sm/6 font-semibold text-white hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+          [disabled]="isSubmitting()"
+          [attr.aria-busy]="isSubmitting() ? 'true' : null"
+          class="flex w-full justify-center rounded-md bg-orange-500 px-3 py-1.5 text-sm/6 font-semibold text-white hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Se connecter
+          {{ isSubmitting() ? 'Connexion…' : 'Se connecter' }}
         </button>
       </div>
     </form>

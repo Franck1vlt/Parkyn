@@ -47,6 +47,21 @@ Trois comptes du même tenant : ADMIN, AGENT, DRIVER. Se connecter avec chacun t
 9. Chaque compte : F5 sur une page autorisée.
    Attendu : la page reste affichée (pas de 404 le temps du chargement du profil).
 
+## Connexion : verrou anti double envoi (2026-12-14)
+
+Onglet Network ouvert (filtre `auth`). Après chaque `docker compose start api`, faire `docker compose restart nginx`.
+
+1. Sur `/login`, saisir des identifiants valides, puis cliquer très vite plusieurs fois sur « Se connecter » (ou Entrée répétée).
+   Attendu : un seul `POST /api/v1/auth/login` et un seul `GET /auth/me` ; pendant l'envoi le bouton est grisé avec le libellé « Connexion… ». Dans `/profile/sessions`, une seule nouvelle session pour cet appareil.
+2. Saisir un mauvais mot de passe, puis cliquer sur le bouton.
+   Attendu : message d'erreur en ligne, bouton de nouveau actif et libellé « Se connecter ».
+3. Avec un throttling lent (outils du navigateur), observer le bouton pendant la requête.
+   Attendu : bouton désactivé, libellé « Connexion… », puis redirection vers `/`.
+4. Bloquer `GET /auth/me` (outils du navigateur : blocage de l'URL, ou API coupée juste après le login), puis se connecter avec des identifiants valides.
+   Attendu : retour sur `/login` sans session fantôme (rechargement : toujours sur `/login`) ; un seul toast (celui de `/me`, pas de second toast pour le logout) ; un `POST /auth/logout` part dans l'onglet Network ; la session n'apparaît plus dans « Mes sessions » après reconnexion normale. Débloquer ensuite.
+5. Après l'étape 4, bouton « Se connecter » de nouveau utilisable.
+   Attendu : le bouton n'est plus grisé et une nouvelle tentative fonctionne.
+
 ## F8 : plus de refresh sans cookie XSRF
 
 1. Ouvrir une fenêtre privée, onglet Network ouvert, juste après `docker compose up`, et aller sur `http://localhost/login`.
