@@ -94,7 +94,7 @@ Produit :
 
 FRONT, à faire :
 - [x] Bouton de connexion : verrou anti double clic (retour du test manuel F7 : plusieurs clics créaient plusieurs sessions). Fait le 2026-12-14, front seul, aucun changement d'API. Décisions de Franck : verrou (`isSubmitting`) sur toute la chaîne `POST /auth/login` puis `GET /auth/me`, libéré dans tous les cas (succès ou échec) ; bouton `[disabled]`, `aria-busy="true"` seulement pendant l'envoi, libellé « Connexion… ». Option B : login réussi puis `/me` en échec (0 ou 5xx) : `AuthService.logout(true)` révoque la session serveur et vide la session locale, un seul toast (celui de `/me`) grâce à `QUIET_ERRORS` sur le `POST /auth/logout` ; le logout manuel du header est inchangé (`logout()`, non silencieux). Limite assumée : le front ne protège pas contre deux onglets ou un script, la vraie protection est le plafond de 10 sessions du backend. Tests : 141 verts (login, `auth.service`, header), `prettier --check` OK, specs figés inchangés. Relecture : validé
-- [ ] Tri des sessions : appareil courant en premier, sans doublon, puis du plus récent au plus ancien
+- [x] Tri des sessions : appareil courant en premier, sans doublon, puis du plus récent au plus ancien. Fait le 2026-12-14, front seul, aucun changement d'API. `sortedSessions` (`computed`) : la session `current` en tête (toutes gardées s'il y en a plusieurs, aucune masquée), puis les autres de la plus récente à la plus ancienne selon `signed_in_at` (instants comparés, tri stable), tableau reçu non muté, tri refait à chaque rechargement ; les révocations restent portées par l'objet de session, pas par l'index. Choix assumé : tri sur `signed_in_at` (libellé « Connecté le »), pas sur `last_active_at`. Tests : 48 verts (specs des sessions), `prettier --check` OK, spec figé inchangé. Relecture : validé
 - [ ] Page 404 : design, et lien de retour contextuel (« Retour aux véhicules ») pour une page de détail
 - [ ] Nom de l'organisation dans le profil (dépend du backend : nom du tenant dans `GET /auth/me`)
 - [x] F8 : décidé option a. Le `401` du refresh au F5 est voulu (`XSRF-TOKEN` est recréé par Spring après le logout), rien à changer
@@ -143,6 +143,7 @@ IDÉE :
 - Page « Mes sessions » (F7) : après la révocation d'une carte, le focus tombe sur `body` (le bouton qui ouvrait la modale disparaît)
 - Page « Mes sessions » (F7) : si le rechargement échoue après une révocation réussie, la liste est vidée
 - Page « Mes sessions » (F7) : sur un statut 0 au chargement, l'encart en ligne et le toast global s'affichent tous les deux (doublon)
+- Page « Mes sessions » (tri, 2026-12-14, mineur de la relecture) : un `signed_in_at` invalide donnerait `NaN` et un ordre non garanti ; l'API renvoie toujours de l'ISO valide, non traité
 - PLATFORM (B10) : la définition d'administrateur (`roles:manage`) ne filtre pas sur `permissions.scope` ; à revoir quand l'équipe Parkyn ajoutera le scope PLATFORM
 - La même course d'unicité d'email (vue en B10 pour le dernier administrateur) existe sur `POST /users` : deux créations simultanées avec le même email ; non traitée
 - Défaut existant repéré en B10 : `UserAccessPolicy` peut lever une `NullPointerException` si l'acteur n'a qu'un rôle de tenant (`User.getRole()` renvoie `null`) ; non traité

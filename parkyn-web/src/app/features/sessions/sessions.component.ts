@@ -36,6 +36,15 @@ export class SessionsComponent {
   confirmation = signal<Confirmation | null>(null);
   isSubmitting = signal(false);
 
+  // Appareils courants en tête, puis connexion la plus récente d'abord (copie : l'API n'est pas mutée)
+  sortedSessions = computed(() =>
+    [...this.sessions()].sort(
+      (a, b) =>
+        Number(b.current) - Number(a.current) ||
+        Date.parse(b.signed_in_at) - Date.parse(a.signed_in_at),
+    ),
+  );
+
   // « Les autres » n'a de sens que s'il y a un appareil courant et au moins un autre
   canRevokeOthers = computed(
     () => this.sessions().some((s) => s.current) && this.sessions().some((s) => !s.current),

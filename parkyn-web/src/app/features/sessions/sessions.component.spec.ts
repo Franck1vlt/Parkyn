@@ -162,6 +162,11 @@ describe('SessionsComponent', () => {
     return cards().find((card: HTMLElement) => textOf(card).includes(label));
   }
 
+  // Libellés des appareils dans l'ordre d'affichage (le premier paragraphe de chaque carte)
+  function deviceLabels(): string[] {
+    return cards().map((card: HTMLElement) => textOf(card.querySelector('p') ?? card));
+  }
+
   function findButton(label: string, scope: ParentNode = host): HTMLButtonElement | undefined {
     return Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).find(
       (button: HTMLButtonElement) => button.textContent?.trim() === label,
@@ -314,6 +319,153 @@ describe('SessionsComponent', () => {
       expect(textOf(cards()[0])).toContain('Appareil inconnu');
       expect(cards()[0].querySelector('img, script, [onerror]')).toBeNull();
       expect(host.querySelector('img[src="x"], [onerror]')).toBeNull();
+    });
+  });
+
+  describe('the order of the cards', () => {
+    // Objets neufs à chaque appel ; la dernière connexion et la dernière activité divergent
+    function freshSessions(): { current: Session; phone: Session; android: Session } {
+      return {
+        current: { ...currentSession, last_active_at: '2026-12-06T08:00:00Z' },
+        phone: { ...phoneSession, last_active_at: '2026-12-02T09:00:00Z' },
+        android: { ...androidSession, last_active_at: '2026-12-09T12:00:00Z' },
+      };
+    }
+
+    it('puts the current device first even when the API returns it last', async () => {
+      const { current, phone, android } = freshSessions();
+
+      await open([phone, android, current]);
+
+      expect(deviceLabels()).toEqual([CURRENT_LABEL, PHONE_LABEL, ANDROID_LABEL]);
+    });
+
+    it('sorts the other devices from the most recent sign-in to the oldest', async () => {
+      const { current, phone, android } = freshSessions();
+
+      await open([current, android, phone]);
+
+      expect(deviceLabels()).toEqual([CURRENT_LABEL, PHONE_LABEL, ANDROID_LABEL]);
+    });
+
+    // Le téléphone s'est connecté après l'Android mais a été actif avant lui
+    it('sorts by sign-in date and not by last activity', async () => {
+      const { phone, android } = freshSessions();
+      expect(new Date(phone.signed_in_at).getTime()).toBeGreaterThan(
+        new Date(android.signed_in_at).getTime(),
+      );
+      expect(new Date(phone.last_active_at).getTime()).toBeLessThan(
+        new Date(android.last_active_at).getTime(),
+      );
+
+      await open([android, phone]);
+
+      expect(deviceLabels()).toEqual([PHONE_LABEL, ANDROID_LABEL]);
+    });
+
+    // 10:00+02:00 vaut 08:00Z : l'heure locale la plus grande n'est pas la plus récente
+    it('compares real instants when the offsets differ', async () => {
+      const { phone, android } = freshSessions();
+      const earlier: Session = {
+        ...phone,
+        signed_in_at: '2026-12-05T10:00:00+02:00',
+        last_active_at: '2026-12-09T00:00:00Z',
+      };
+      const later: Session = {
+        ...android,
+        signed_in_at: '2026-12-05T09:00:00Z',
+        last_active_at: '2026-12-03T00:00:00Z',
+      };
+
+      await open([earlier, later]);
+
+      expect(deviceLabels()).toEqual([ANDROID_LABEL, PHONE_LABEL]);
+    });
+
+    it('sorts by date when no device is current', async () => {
+      const { phone, android } = freshSessions();
+      const olderFirst: Session[] = [
+        { ...android, last_active_at: '2026-11-29T00:00:00Z' },
+        { ...phone, last_active_at: '2026-12-02T00:00:00Z' },
+      ];
+
+      await open(olderFirst);
+
+      expect(cards()).toHaveLength(2);
+      expect(deviceLabels()).toEqual([PHONE_LABEL, ANDROID_LABEL]);
+      expect(textOf(host)).not.toContain('Cet appareil');
+    });
+
+    it('shows the current device exactly once', async () => {
+      const { current, phone, android } = freshSessions();
+
+      await open([phone, android, current]);
+
+      const badged = cards().filter((card: HTMLElement) => textOf(card).includes('Cet appareil'));
+      expect(cards()).toHaveLength(3);
+      expect(deviceLabels().filter((label: string) => label === CURRENT_LABEL)).toHaveLength(1);
+      expect(badged).toHaveLength(1);
+      expect(textOf(host).match(/Cet appareil/g)).toHaveLength(1);
+    });
+
+    // Une session n'est jamais masquée, même si l'API en signale plusieurs comme courantes
+    it('keeps every current-flagged session at the top without hiding any', async () => {
+      const { current, phone, android } = freshSessions();
+      const olderCurrent: Session = { ...android, current: true };
+
+      await open([phone, olderCurrent, current]);
+
+      expect(deviceLabels()).toEqual([CURRENT_LABEL, ANDROID_LABEL, PHONE_LABEL]);
+      expect(textOf(host).match(/Cet appareil/g)).toHaveLength(2);
+    });
+
+    it('keeps the API order between sessions with the same sign-in date', async () => {
+      const { current, phone, android } = freshSessions();
+      const sameDate = '2026-12-01T18:05:00Z';
+      const apiOrder: Session[] = [
+        { ...android, signed_in_at: sameDate },
+        { ...phone, signed_in_at: sameDate },
+        { ...current, current: false, signed_in_at: sameDate },
+      ];
+
+      await open(apiOrder);
+
+      expect(deviceLabels()).toEqual([ANDROID_LABEL, PHONE_LABEL, CURRENT_LABEL]);
+    });
+
+    it('does not mutate the array received from the API', async () => {
+      const { current, phone, android } = freshSessions();
+      const received: Session[] = [phone, android, current];
+      const idsBefore = received.map((session: Session) => session.id);
+
+      await open(received);
+
+      expect(cards()).toHaveLength(3);
+      expect(received.map((session: Session) => session.id)).toEqual(idsBefore);
+    });
+
+    it('shows no card and no error for an empty list', async () => {
+      await open([]);
+
+      expect(cards()).toHaveLength(0);
+      expect(host.querySelector('app-inline-error [role="alert"]')).toBeNull();
+      expect(findButton(REVOKE_OTHERS_LABEL)).toBeUndefined();
+      expect(toasts()).toEqual([]);
+    });
+
+    it('sorts again after revoking one session', async () => {
+      const { current, phone, android } = freshSessions();
+      await open([current, phone, android]);
+      expect(deviceLabels()).toEqual([CURRENT_LABEL, PHONE_LABEL, ANDROID_LABEL]);
+      await clickOpener(findButton('Déconnecter', cardWith(PHONE_LABEL) ?? host));
+
+      confirm();
+      answerDelete(isRevokeOne(phone.id), 204);
+      await settle();
+      answerList([{ ...android }, { ...current }]);
+      await settle();
+
+      expect(deviceLabels()).toEqual([CURRENT_LABEL, ANDROID_LABEL]);
     });
   });
 

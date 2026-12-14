@@ -18,7 +18,7 @@
     <app-inline-error [id]="'sessions-load-error'" [messages]="loadError()" />
 
     <ul class="space-y-4">
-      @for (session of sessions(); track session.id) {
+      @for (session of sortedSessions(); track session.id) {
         <li data-testid="session-card" class="bg-white rounded-2xl shadow-sm p-6">
           <div class="flex items-center justify-between gap-4">
             <div>

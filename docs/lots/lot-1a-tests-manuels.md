@@ -62,6 +62,19 @@ Onglet Network ouvert (filtre `auth`). Après chaque `docker compose start api`,
 5. Après l'étape 4, bouton « Se connecter » de nouveau utilisable.
    Attendu : le bouton n'est plus grisé et une nouvelle tentative fonctionne.
 
+## Tri des sessions (2026-12-14)
+
+Au moins trois navigateurs ou appareils connectés au même compte, à des moments différents (A le plus ancien, puis B, puis C le plus récent). Page `/profile/sessions`.
+
+1. Dans A, ouvrir `/profile/sessions`.
+   Attendu : la carte « Cet appareil » (A) apparaît une seule fois, en première position ; puis C, puis B (ordre décroissant de « Connecté le »).
+2. Dans C, ouvrir `/profile/sessions`.
+   Attendu : la carte « Cet appareil » (C) est en premier, puis B, puis A.
+3. Dans C, révoquer la carte de B, puis confirmer.
+   Attendu : la carte de B disparaît ; l'ordre reste « Cet appareil » (C) en premier, puis A.
+4. Dans A, se déconnecter (bouton du header, la page n'a pas de bouton sur l'appareil courant), se reconnecter, puis rouvrir `/profile/sessions`.
+   Attendu : la nouvelle session de A est en premier (une seule fois), suivie des autres par ordre décroissant de connexion ; l'ordre reste correct après la déconnexion.
+
 ## F8 : plus de refresh sans cookie XSRF
 
 1. Ouvrir une fenêtre privée, onglet Network ouvert, juste après `docker compose up`, et aller sur `http://localhost/login`.
