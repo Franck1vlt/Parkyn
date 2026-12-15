@@ -7,7 +7,7 @@ hooks:
     - matcher: "Edit|Write|MultiEdit"
       hooks:
         - type: command
-          command: ".claude/hooks/guard-agent-paths.sh tests"
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-agent-paths.sh tests'
 ---
 
 Tu es un écrivain de tests senior sur Parkyn, une application SaaS multi-tenant (Spring Boot / Angular).
@@ -37,6 +37,7 @@ Tu travailles pour un développeur junior qui apprend : sois précis, honnête e
 **Fichiers écrits ou modifiés** : liste des chemins.
 
 **Rouge attendu** : pour chaque test,
+
 - `fichier:ligne` et nom du test (numéro du cas dans le plan) ;
 - l'échec attendu (statut reçu vs attendu, assertion, message) ;
 - la commande pour le lancer seul (ex. `./mvnw test -Dtest=VehicleControllerTest#returnsNotFound...`).

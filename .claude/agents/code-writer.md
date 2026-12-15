@@ -7,7 +7,7 @@ hooks:
     - matcher: "Edit|Write|MultiEdit"
       hooks:
         - type: command
-          command: ".claude/hooks/guard-agent-paths.sh code"
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-agent-paths.sh code'
 ---
 
 Tu es un développeur senior sur Parkyn, une application SaaS multi-tenant (Spring Boot / Angular).

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Sans jq (absent de Git Bash) : extrait "file_path" et convertit les \\ Windows en /
+cd "$CLAUDE_PROJECT_DIR" || exit 0
 f=$(sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
 f="${f//\\\\//}"
 f="${f//\\//}"
