@@ -31,6 +31,7 @@ import {
 } from '../../../../core/services/reservations.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ConditionSelectComponent } from '../condition-select/condition-select.component';
+import { reservationStatusClass, reservationStatusLabel } from '../../reservation-status';
 
 type ModalKind = 'handover' | 'return' | 'cancel';
 
@@ -103,6 +104,9 @@ export class DetailsReservationComponent implements OnInit {
   ngOnInit() {
     this.loadReservation();
   }
+
+  statusLabel = reservationStatusLabel;
+  statusClass = reservationStatusClass;
 
   // Actions proposées selon le statut de la réservation
   canHandOver(r: ReservationResponse): boolean {

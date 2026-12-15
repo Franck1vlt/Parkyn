@@ -129,12 +129,17 @@
               <div class="absolute inset-px rounded-lg bg-white"></div>
               <div class="relative flex h-full flex-col p-8">
                 <p class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Statut</p>
+                <div class="mt-2">
+                  <span
+                    class="text-xs font-semibold px-2.5 py-1 rounded-full"
+                    [class]="statusClass(r.status)"
+                    >{{ statusLabel(r.status) }}</span
+                  >
+                </div>
                 @if (r.returnedAt) {
-                  <p class="mt-2 text-lg font-bold text-green-700">
+                  <p class="mt-2 text-sm font-bold text-green-700">
                     Retourné le {{ r.returnedAt | date: 'dd/MM/yyyy' }}
                   </p>
-                } @else {
-                  <p class="mt-2 text-lg font-bold text-orange-600">En cours</p>
                 }
               </div>
             </div>

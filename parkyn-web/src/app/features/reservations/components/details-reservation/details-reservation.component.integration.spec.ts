@@ -398,6 +398,71 @@ describe('DetailsReservationComponent with the real ErrorInterceptor', () => {
     });
   });
 
+  // Texte de la carte « Statut », retrouvée par son libellé
+  function statusCardText(): string {
+    const label = Array.from(host.querySelectorAll<HTMLElement>('p')).find(
+      (p: HTMLElement) => p.textContent?.trim() === 'Statut',
+    );
+    expect(label, 'carte « Statut » introuvable').toBeDefined();
+    return label?.parentElement?.textContent ?? '';
+  }
+
+  describe('the status card', () => {
+    // Le badge suit le statut de l'API ; pour RETURNED la date de retour reste en dessous
+    it.each<[ReservationStatus, string, object]>([
+      ['UPCOMING', 'À venir', {}],
+      ['AWAITING_HANDOVER', 'En attente de remise', {}],
+      ['ON_HOLD', 'Véhicule non rendu', {}],
+      ['IN_PROGRESS', 'En cours', {}],
+      ['RETURNED', 'Retournée', { returnedAt: '2026-01-12T10:00:00Z' }],
+      ['CANCELLED', 'Annulée', { cancelledAt: '2026-01-09T09:00:00Z' }],
+    ])(
+      'shows the label of the %s status in the status card',
+      async (status: ReservationStatus, label: string, overrides: object) => {
+        await openWith(status, overrides);
+
+        expect(statusCardText()).toContain(label);
+        if (status !== 'IN_PROGRESS') {
+          expect(statusCardText()).not.toContain('En cours');
+        }
+        if (status === 'RETURNED') {
+          expect(statusCardText()).toContain('Retourné le 12/01/2026');
+        } else {
+          expect(statusCardText()).not.toContain('Retourné le');
+        }
+      },
+    );
+
+    it('never shows "En cours" for a cancelled reservation', async () => {
+      await openWith('CANCELLED', { cancelledAt: '2026-01-09T09:00:00Z' });
+
+      expect(statusCardText()).not.toContain('En cours');
+      expect(statusCardText()).toContain('Annulée');
+    });
+
+    it('shows "Annulée" in the status card after the cancel is confirmed', async () => {
+      await startCancel();
+
+      confirmCancel();
+      answerCall(
+        isCancel,
+        { ...reservation, status: 'CANCELLED', cancelledAt: '2026-01-09T09:00:00Z' },
+        200,
+      );
+
+      expect(statusCardText()).toContain('Annulée');
+      expect(statusCardText()).not.toContain('En cours');
+    });
+
+    it('shows "Statut inconnu" for an unknown status', async () => {
+      await openWith('SOMETHING_NEW' as ReservationStatus);
+
+      expect(statusCardText()).toContain('Statut inconnu');
+      expect(statusCardText()).not.toContain('SOMETHING_NEW');
+      expect(statusCardText()).not.toContain('En cours');
+    });
+  });
+
   describe('the departure mileage', () => {
     // Avant la remise le kilométrage est nul : un tiret, pas « km » seul
     it('shows a dash when the handover has not happened yet', async () => {

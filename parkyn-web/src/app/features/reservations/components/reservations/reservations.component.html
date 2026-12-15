@@ -14,8 +14,9 @@
         class="bg-white-700 text-black text-sm border-blue-500 rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5"
       >
         <option value="">Tous</option>
-        <option value="ACTIVE">Actif</option>
-        <option value="RETURNED">Retourné</option>
+        @for (status of filterStatuses; track status) {
+          <option [value]="status">{{ statusLabel(status) }}</option>
+        }
       </select>
       <!-- Bouton nouvelle réservation -->
       @if (canCreate) {
@@ -60,16 +61,11 @@
             <td class="py-4 pr-6 text-gray-400">{{ r.startDate | date: 'dd/MM/yyyy' }}</td>
             <td class="py-4 pr-6 text-gray-400">{{ r.endDate | date: 'dd/MM/yyyy' }}</td>
             <td class="py-4 pr-6">
-              <!-- Badge statut à faire -->
-              @if (isReturned(r)) {
-                <span class="bg-green-500 text-white text-xs font-medium px-2 py-1 rounded"
-                  >Retourné</span
-                >
-              } @else {
-                <span class="bg-blue-500 text-white text-xs font-medium px-2 py-1 rounded"
-                  >Actif</span
-                >
-              }
+              <span
+                class="text-xs font-semibold px-2.5 py-1 rounded-full"
+                [class]="statusClass(r.status)"
+                >{{ statusLabel(r.status) }}</span
+              >
             </td>
             <td class="py-3 px-4 flex justify-start gap-3 pt-3 border-t border-gray-100">
               <a [routerLink]="['/reservations', r.id]" class="text-gray-400 hover:text-orange-600">

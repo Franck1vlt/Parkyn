@@ -327,3 +327,26 @@ Modale « Modifier » (`/users/<id>`, en ADMIN) :
     Attendu : Tab reste dans la modale ; Escape ferme et rend le focus au bouton ; Escape ne ferme pas pendant l'envoi (API lente ou arrêtée).
 23. `docker compose stop api`, valider une modification.
     Attendu : toast « Serveur injoignable », modale ouverte, saisie conservée.
+
+## Statuts : réservations et véhicules (2026-12-15)
+
+Remplace l'étape 7 de F9 : l'option « Réservé » du filtre des véhicules revient, sous le libellé « En cours d'utilisation ». Prévoir une réservation annulée, une réservation à venir et un véhicule dont les clés sont remises sans retour. Après chaque `docker compose start api`, faire `docker compose restart nginx`.
+
+1. Ouvrir `/reservations` avec une réservation annulée.
+   Attendu : badge « Annulée » (plus « Actif » ni « Statut inconnu »).
+2. Ouvrir le détail de cette réservation.
+   Attendu : badge « Annulée ».
+3. Ouvrir le détail d'une réservation retournée.
+   Attendu : badge « Retournée » et ligne « Retourné le … ».
+4. Déplier le filtre de statut de la liste.
+   Attendu : « Tous » et 6 statuts (À venir, En attente de remise, Véhicule non rendu, En cours, Retournée, Annulée) ; pas d'option « Actif ».
+5. Choisir chaque statut à tour de rôle.
+   Attendu : seules les réservations de ce statut restent affichées ; « Tous » les réaffiche.
+6. Remettre les clés d'un véhicule sans le rendre, puis ouvrir `/vehicles`.
+   Attendu : la carte affiche « En cours d'utilisation » ; le détail aussi.
+7. Dans le filtre de statut de `/vehicles`, choisir « En cours d'utilisation ».
+   Attendu : ce véhicule apparaît ; aucune erreur dans la console.
+8. Ouvrir un véhicule qui n'a qu'une réservation à venir.
+   Attendu : « Disponible » (carte et détail).
+9. Dans l'onglet Network, modifier le statut d'un véhicule.
+   Attendu : le `PATCH` n'envoie jamais `RESERVED`.

@@ -6,6 +6,9 @@ import { Page } from '../models/page.model';
 
 export type VehicleStatus = 'AVAILABLE' | 'MAINTENANCE' | 'RETIRED';
 
+// RESERVED est calculé par l'API (véhicule dehors) : jamais envoyé en écriture
+export type VehicleDisplayedStatus = VehicleStatus | 'RESERVED';
+
 export interface VehicleRequest {
   plateNumber: string;
   brand: string;
@@ -38,7 +41,7 @@ export interface VehicleResponse {
   year: number;
   mileageKM: number;
   condition: string;
-  status: VehicleStatus;
+  status: VehicleDisplayedStatus;
   commissionedAt: string;
   createdAt: string;
 }

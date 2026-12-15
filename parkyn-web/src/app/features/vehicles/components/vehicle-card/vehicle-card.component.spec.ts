@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTestApp } from '../../../../../testing/test-providers';
 import { VehicleCardComponent } from './vehicle-card.component';
-import { VehicleResponse, VehicleStatus } from '../../../../core/services/vehicles.service';
+import {
+  VehicleDisplayedStatus,
+  VehicleResponse,
+} from '../../../../core/services/vehicles.service';
 
 describe('VehicleCardComponent', () => {
   let fixture: ComponentFixture<VehicleCardComponent>;
@@ -42,7 +45,7 @@ describe('VehicleCardComponent status badge', () => {
     }).compileComponents();
   });
 
-  function render(status: VehicleStatus): HTMLElement {
+  function render(status: VehicleDisplayedStatus): HTMLElement {
     const fixture = TestBed.createComponent(VehicleCardComponent);
     fixture.componentRef.setInput('vehicle', {
       id: 'v1',
@@ -67,8 +70,21 @@ describe('VehicleCardComponent status badge', () => {
     );
   }
 
-  it.each<[VehicleStatus, string, string[]]>([
+  it.each<[VehicleDisplayedStatus, string, string[]]>([
     ['AVAILABLE', 'Disponible', ['bg-green-100', 'text-green-700']],
+    [
+      'RESERVED',
+      "En cours d'utilisation",
+      [
+        'text-xs',
+        'font-semibold',
+        'px-2.5',
+        'py-1',
+        'rounded-full',
+        'bg-blue-100',
+        'text-blue-700',
+      ],
+    ],
     ['MAINTENANCE', 'Maintenance', ['bg-orange-100', 'text-orange-700']],
     ['RETIRED', 'Retiré', ['bg-gray-100', 'text-gray-500']],
   ])('shows the label and the color of the %s status', (status, label, classes) => {
@@ -83,16 +99,16 @@ describe('VehicleCardComponent status badge', () => {
     expect(host.textContent).not.toContain('Statut inconnu');
   });
 
-  // RESERVED n'existe plus pour le front : un statut reçu de l'API reste affichable
-  it('shows the default text with a neutral color and no crash for a RESERVED status received from the API', () => {
+  // Une valeur réellement inconnue reste affichable, sans afficher la valeur brute
+  it('shows the default text with a neutral color for an unknown status', () => {
     let host!: HTMLElement;
 
     expect(() => {
-      host = render('RESERVED' as unknown as VehicleStatus);
+      host = render('SOMETHING_NEW' as unknown as VehicleDisplayedStatus);
     }).not.toThrow();
 
-    expect(host.textContent).not.toContain('Réservé');
-    expect(host.textContent).not.toContain('RESERVED');
+    expect(host.textContent).not.toContain("En cours d'utilisation");
+    expect(host.textContent).not.toContain('SOMETHING_NEW');
     const badge = badgeWith(host, 'Statut inconnu');
     expect(badge, 'badge « Statut inconnu » introuvable').toBeDefined();
     for (const colored of ['bg-blue-100', 'bg-green-100', 'bg-orange-100']) {

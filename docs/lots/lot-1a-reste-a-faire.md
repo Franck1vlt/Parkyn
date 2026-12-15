@@ -116,6 +116,13 @@ CLOS :
 IDÉE :
 - [ ] Agent `qa-tester` : trouve et documente les bugs et les failles, ne corrige pas ; lié au profil `dev` et à son jeu de données
 
+## Retours des tests manuels (D2-5, 2026-12-15)
+
+FRONT :
+- [x] Statuts : RESERVED, 6 statuts de réservation, filtre. Fait le 2026-12-15 (retours « statut inconnu » et annulée affichée « Actif », front seul, aucun changement d'API). Table unique des statuts de réservation (`reservation-status.ts`) : UPCOMING « À venir », AWAITING_HANDOVER « En attente de remise », ON_HOLD « Véhicule non rendu », IN_PROGRESS « En cours », RETURNED « Retournée », CANCELLED « Annulée », repli « Statut inconnu ». Liste : badge par statut, filtre « Tous » et les 6 statuts (« Actif » n'est plus proposé, `ACTIVE` reste accepté par l'API). Détail : badge et ligne « Retourné le … ». Véhicules : `RESERVED` (calculé par l'API quand les clés sont remises et que le véhicule n'est pas rentré) affiché « En cours d'utilisation », avec une option de filtre, jamais envoyé en écriture (type `VehicleDisplayedStatus`) ; corrige une régression de F9 (T2), qui l'affichait « Statut inconnu ». Un véhicule avec une réservation seulement à venir reste « Disponible » (déjà le cas côté API, `Vehicle.displayedStatus`). Suite front : 63 fichiers, 1513 tests verts, `prettier --check src` OK, 6 specs figés inchangés. Relecture : validé
+- [x] Retour de l'annulation : réglé par la ligne « Statuts » ci-dessus (une réservation annulée affiche « Annulée » dans la liste et le détail)
+- [ ] Heures du formulaire de réservation : tâche suivante
+
 ## Hors lot 1a (noté)
 
 - Jeu de données de dev (2026-12-15, décision de Franck) : la garde « utilisateurs existants » (option B : ne pas semer si la base contient déjà des utilisateurs) est abandonnée, car elle obligerait à un `docker compose down -v` (perte des volumes). Risque ouvert : activer le profil `dev` en production par une erreur de `.env`. Atténué par le mot de passe obligatoire (12 à 128 caractères), `.env.example` vide et les e-mails en `.test`, mais pas supprimé
@@ -137,7 +144,11 @@ IDÉE :
 - B7 étape 6 (hors lot 1a, décision de Franck 2026-12-11) : retirer `reservations.condition_before` / `mileage_start` / `agent_id`, les DTO de réservation, `DashboardService` et 5 méthodes de `ReservationRepository` ; décision produit préalable : que remplace `agent_id` dans le tableau de bord ?
 - `user_sessions.last_used_at` : report volontaire (Franck, 2026-12-11), à supprimer plus tard au Contract
 - Messages d'id du corps de requête non unifiés (relevé en B5, hors périmètre) : « Véhicule introuvable » dans `ReservationService`, « Driver not found » dans `DriverAssignmentService`
-- Affichage du `status` des réservations (une annulée apparaît « en cours »)
+- Affichage du `status` des réservations (une annulée apparaît « en cours ») : fait le 2026-12-15, voir « Retours des tests manuels (D2-5, 2026-12-15) »
+- Front (statuts, 2026-12-15, mineur de la relecture) : libellés et classes des statuts véhicule encore copiés dans 3 composants (`vehicle-card`, `details-vehicle`, `vehicles`) ; une table `vehicle-status.ts` sur le modèle de `reservation-status.ts` éviterait cela (refactor non demandé)
+- Front (statuts, 2026-12-15, mineur de la relecture) : `statusLabel` / `statusClass` sont déclarés au milieu des méthodes dans les deux composants réservation (à remonter avec les champs)
+- Front (statuts, 2026-12-15, mineur de la relecture) : code mort `getStatusLabel` / `getStatusClass` dans `vehicles.component.ts`
+- Front (statuts, 2026-12-15) : le libellé « Véhicule non rendu » pour ON_HOLD est un choix de Franck, à confirmer à l'usage
 - Recherche de véhicules à réserver par plage `from` / `to` en UTC ; avertissement quand un véhicule passe en maintenance
 - Profil : `PATCH /me` et `POST /me/password` avec révocation des autres sessions
 - Email unique par entreprise (`(tenant_id, email)`, login par entreprise, compatible SSO) ; plaque unique par tenant

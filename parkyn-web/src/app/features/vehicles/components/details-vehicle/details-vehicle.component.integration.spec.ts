@@ -499,15 +499,16 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       },
     );
 
-    // Un statut inconnu (RESERVED reçu de l'API) n'offre aucun bouton et n'affiche pas « Réservé »
-    it('offers no status button, shows the default text and never sends RESERVED on an unknown status', async () => {
+    // Véhicule dehors (RESERVED calculé par l'API) : aucun bouton de statut, rien n'est envoyé
+    it('shows "En cours d\'utilisation", offers no status button and never sends RESERVED', async () => {
       await openWith({ status: 'RESERVED' });
 
       const statusRequests = httpMock.match(isStatus);
 
       expect(sortedActions()).toEqual(['Modifier', 'Supprimer']);
       expect(host.textContent).not.toContain('Réservé');
-      expect(statusCardText()).toContain('Statut inconnu');
+      expect(statusCardText()).toContain("En cours d'utilisation");
+      expect(statusCardText()).not.toContain('Statut inconnu');
       expect(statusRequests).toHaveLength(0);
     });
 
@@ -525,6 +526,7 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       expect(toasts()).toEqual([STATUS_CONFLICT_TEXT]);
       expect(host.textContent).not.toContain('Detail from the API');
       expect(host.textContent).not.toContain('Réservé');
+      expect(statusCardText()).toContain("En cours d'utilisation");
       expect(sortedActions()).toEqual(['Modifier', 'Supprimer']);
       expect(router.url).toBe('/vehicles/42');
     });
@@ -533,6 +535,7 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
   describe('the status display', () => {
     it.each<[string, string]>([
       ['AVAILABLE', 'Disponible'],
+      ['RESERVED', "En cours d'utilisation"],
       ['MAINTENANCE', 'Maintenance'],
       ['RETIRED', 'Retiré'],
     ])('shows the %s status as "%s"', async (status: string, label: string) => {

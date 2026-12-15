@@ -13,6 +13,7 @@ import { Page } from '../../../../core/models/page.model';
 import {
   VehicleResponse,
   VehicleService,
+  VehicleDisplayedStatus,
   VehicleStatus,
 } from '../../../../core/services/vehicles.service';
 import { RouterLink } from '@angular/router';
@@ -85,9 +86,10 @@ export class VehiclesComponent implements OnInit {
     this.loadVehicles();
   }
 
-  getStatusLabel(status: VehicleStatus): string {
+  getStatusLabel(status: VehicleDisplayedStatus): string {
     const labels: Record<string, string> = {
       AVAILABLE: 'Disponible',
+      RESERVED: "En cours d'utilisation",
       MAINTENANCE: 'Maintenance',
       RETIRED: 'Retiré',
     };
@@ -95,9 +97,10 @@ export class VehiclesComponent implements OnInit {
     return labels[status] ?? 'Statut inconnu';
   }
 
-  getStatusClass(status: VehicleStatus): string {
+  getStatusClass(status: VehicleDisplayedStatus): string {
     const classes: Record<string, string> = {
       AVAILABLE: 'bg-green-100 text-green-700',
+      RESERVED: 'bg-blue-100 text-blue-700',
       MAINTENANCE: 'bg-orange-100 text-orange-700',
       RETIRED: 'bg-gray-100 text-gray-500',
     };

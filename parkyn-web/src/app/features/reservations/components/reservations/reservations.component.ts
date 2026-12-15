@@ -17,6 +17,11 @@ import {
 import { Page } from '../../../../core/models/page.model';
 import { DatePipe } from '@angular/common';
 import { VehicleService } from '../../../../core/services/vehicles.service';
+import {
+  RESERVATION_FILTER_STATUSES,
+  reservationStatusClass,
+  reservationStatusLabel,
+} from '../../reservation-status';
 
 @Component({
   selector: 'app-reservations',
@@ -33,6 +38,7 @@ export class ReservationsComponent implements OnInit {
   loadFailed = signal(false);
   vehicleNames = signal(new Map<string, string>());
   @Output() onDelete = new EventEmitter<string>();
+  readonly filterStatuses = RESERVATION_FILTER_STATUSES;
 
   constructor(
     private reservationsService: ReservationsService,
@@ -97,7 +103,6 @@ export class ReservationsComponent implements OnInit {
     this.load();
   }
 
-  isReturned(reservation: ReservationResponse): boolean {
-    return !!reservation.returnedAt;
-  }
+  statusLabel = reservationStatusLabel;
+  statusClass = reservationStatusClass;
 }

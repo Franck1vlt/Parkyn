@@ -6,7 +6,10 @@ import { provideTestApp } from '../../../../../testing/test-providers';
 import { HANDLED_STATUSES } from '../../../../core/interceptors/error-handling';
 import { Page } from '../../../../core/models/page.model';
 import { AuthService, Role } from '../../../../core/services/auth.service';
-import { ReservationResponse } from '../../../../core/services/reservations.service';
+import {
+  ReservationResponse,
+  ReservationStatus,
+} from '../../../../core/services/reservations.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { VehicleResponse } from '../../../../core/services/vehicles.service';
 import { ReservationsComponent } from './reservations.component';
@@ -184,6 +187,89 @@ describe('ReservationsComponent error display', () => {
     expect(loadError()).toBeNull();
   });
 
+  // Page d'une seule réservation dans le statut demandé, sans date de retour
+  function pageWithStatus(status: string): Page<ReservationResponse> {
+    return {
+      content: [{ ...reservation('r1'), status: status as ReservationStatus, returnedAt: null }],
+      page: { number: 0, size: 10, totalElements: 1, totalPages: 1 },
+    };
+  }
+
+  function statusBadge(): HTMLElement {
+    return dataRows()[0].querySelectorAll('td')[6].querySelector('span')!;
+  }
+
+  const FILTER_CHOICES: [string, string][] = [
+    ['À venir', 'UPCOMING'],
+    ['En attente de remise', 'AWAITING_HANDOVER'],
+    ['Véhicule non rendu', 'ON_HOLD'],
+    ['En cours', 'IN_PROGRESS'],
+    ['Retournée', 'RETURNED'],
+    ['Annulée', 'CANCELLED'],
+  ];
+
+  // Le badge suit le statut renvoyé par l'API, pas la date de retour
+  it.each<[ReservationStatus, string]>([
+    ['UPCOMING', 'À venir'],
+    ['AWAITING_HANDOVER', 'En attente de remise'],
+    ['ON_HOLD', 'Véhicule non rendu'],
+    ['IN_PROGRESS', 'En cours'],
+    ['RETURNED', 'Retournée'],
+    ['CANCELLED', 'Annulée'],
+  ])('shows the badge label of the %s status in the row', (status, label) => {
+    start();
+    answerList(pageWithStatus(status));
+
+    expect(statusBadge().textContent?.trim()).toBe(label);
+    expect(dataRows()[0].textContent).not.toContain('Actif');
+  });
+
+  it('shows a cancelled reservation as "Annulée" in gray, not "Actif"', () => {
+    start();
+    answerList(pageWithStatus('CANCELLED'));
+
+    expect(statusBadge().textContent?.trim()).toBe('Annulée');
+    expect(statusBadge().classList.contains('bg-gray-200')).toBe(true);
+    expect(statusBadge().classList.contains('text-gray-600')).toBe(true);
+    expect(dataRows()[0].textContent).not.toContain('Actif');
+  });
+
+  it('shows "Statut inconnu" and never the raw value for an unknown status', () => {
+    start();
+    answerList(pageWithStatus('SOMETHING_NEW'));
+
+    expect(statusBadge().textContent?.trim()).toBe('Statut inconnu');
+    expect(dataRows()[0].textContent).not.toContain('SOMETHING_NEW');
+    expect(dataRows()[0].textContent).not.toContain('Actif');
+  });
+
+  it('offers All and one option per reservation status with their values', () => {
+    start();
+    answerList(pageOf(1, 1));
+
+    const select = host().querySelector<HTMLSelectElement>('select')!;
+    const choices = Array.from(select.options).map((o) => [o.textContent?.trim(), o.value]);
+
+    expect(choices).toEqual([['Tous', ''], ...FILTER_CHOICES]);
+    expect(select.textContent).not.toContain('Actif');
+  });
+
+  it.each(FILTER_CHOICES.map(([, value]) => value))(
+    'requests the chosen status when the filter changes to %s',
+    (value: string) => {
+      start();
+      answerList(pageOf(1, 1));
+
+      changeFilter(value);
+
+      const request = httpMock.expectOne(isList);
+      expect(request.request.params.get('status')).toBe(value);
+      expect(request.request.params.get('page')).toBe('0');
+      request.flush(pageOf(1, 1));
+      fixture.detectChanges();
+    },
+  );
+
   // Les en-têtes restent, le message d'erreur est sous le tableau, sans lignes, compteur ni pagination
   it.each([500, 403])(
     'keeps the table headers and shows the load error below them when the load fails with %i',
@@ -233,7 +319,7 @@ describe('ReservationsComponent error display', () => {
   // Un échec au changement de page ou de filtre se comporte comme un échec du chargement initial
   it.each<[string, () => void]>([
     ['page change', () => buttonByText('Next')!.click()],
-    ['filter change', () => changeFilter('ACTIVE')],
+    ['filter change', () => changeFilter('IN_PROGRESS')],
   ])(
     'clears the loaded page, resets the page index and shows the load error when a %s fails',
     (_label: string, trigger: () => void) => {

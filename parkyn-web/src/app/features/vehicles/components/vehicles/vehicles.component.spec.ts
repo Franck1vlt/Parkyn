@@ -409,8 +409,14 @@ describe('VehiclesComponent status filter', () => {
     vi.restoreAllMocks();
   });
 
-  // Le statut Réservé n'existe plus comme filtre : seuls trois statuts réels restent
-  it('offers exactly All, Available, Maintenance and Retired with their values', () => {
+  const isList = (r: HttpRequest<unknown>) => r.method === 'GET' && r.url === vehiclesUrl;
+
+  function statusSelect(): HTMLSelectElement {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('select')!;
+  }
+
+  // « En cours d'utilisation » (RESERVED) est un filtre, placé après « Disponible »
+  it('offers exactly All, Available, In use, Maintenance and Retired with their values', () => {
     const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
       'select',
     );
@@ -423,9 +429,50 @@ describe('VehiclesComponent status filter', () => {
     expect(choices).toEqual([
       ['Tous', ''],
       ['Disponible', 'AVAILABLE'],
+      ["En cours d'utilisation", 'RESERVED'],
       ['Maintenance', 'MAINTENANCE'],
       ['Retiré', 'RETIRED'],
     ]);
+  });
+
+  it('requests status RESERVED when "En cours d\'utilisation" is chosen', () => {
+    httpMock.expectOne(isList).flush(emptyPage);
+    fixture.detectChanges();
+
+    const select = statusSelect();
+    select.value = 'RESERVED';
+    select.dispatchEvent(new Event('change'));
+
+    const request = httpMock.expectOne(isList);
+    expect(request.request.params.get('status')).toBe('RESERVED');
+    expect(request.request.params.get('page')).toBe('0');
+    request.flush(emptyPage);
+  });
+
+  it('shows a vehicle that is out as "En cours d\'utilisation" in the list', () => {
+    const outVehicle: VehicleResponse = {
+      id: '1',
+      plateNumber: 'AA-001-BB',
+      brand: 'Renault',
+      model: 'Clio',
+      year: 2022,
+      mileageKM: 1000,
+      condition: 'GOOD',
+      status: 'RESERVED',
+      commissionedAt: '2022-01-01',
+      createdAt: '2022-01-01T00:00:00Z',
+    };
+
+    httpMock.expectOne(isList).flush({
+      content: [outVehicle],
+      page: { number: 0, size: 10, totalElements: 1, totalPages: 1 },
+    });
+    fixture.detectChanges();
+
+    const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('app-vehicle-card');
+    expect(cards).toHaveLength(1);
+    expect(cards[0].textContent).toContain("En cours d'utilisation");
+    expect(cards[0].textContent).not.toContain('Statut inconnu');
   });
 });
 
