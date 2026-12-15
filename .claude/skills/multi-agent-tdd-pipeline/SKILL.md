@@ -59,7 +59,8 @@ Hors de ces deux points, tu t'arrêtes seulement si une boucle échoue deux fois
 
 ## Étape 6 : documentation et commit (`code-merger`)
 
-1. Appelle `code-merger` en **mode rapport** avec la tâche, le plan, le rapport de `code-reviewer` et la liste des fichiers.
-2. Appelle `code-merger` en **mode commit** avec la liste des fichiers et un message au format Conventional Commits en français.
-3. ⏸ **Revue finale.** Présente à Franck : le rapport de tâche, le tableau des rouges, le verdict du `code-reviewer`, le hash du commit, et **les 3 points du diff à regarder en priorité** avec le fichier et la raison. Franck relit, puis corrige ou pousse. Le commit est local et modifiable.
-4. Fin : rappelle que le push sur `dev` et la PR sont faits par Franck.
+1. Lance cd parkyn-api && ./mvnw spotless:apply et ajoute les fichiers reformatés de la tâche.
+2. Appelle `code-merger` en **mode rapport** avec la tâche, le plan, le rapport de `code-reviewer` et la liste des fichiers.
+3. Appelle `code-merger` en **mode commit** avec la liste des fichiers et un message au format Conventional Commits en français.
+4. ⏸ **Revue finale.** Présente à Franck : le rapport de tâche, le tableau des rouges, le verdict du `code-reviewer`, le hash du commit, et **les 3 points du diff à regarder en priorité** avec le fichier et la raison. Franck relit, puis corrige ou pousse. Le commit est local et modifiable.
+5. Fin : rappelle que le push sur `dev` et la PR sont faits par Franck.

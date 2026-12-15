@@ -29,6 +29,7 @@ jobs:
           key: maven-wrapper-${{ hashFiles('parkyn-api/.mvn/wrapper/maven-wrapper.properties') }}
       # Le wrapper télécharge Maven au premier appel : on réessaie si le réseau échoue
       - run: for i in 1 2 3; do ./mvnw -B -v && break; sleep 15; done
+      - run: ./mvnw -B spotless:check
       - run: ./mvnw -B verify -DskipTests
       - name: Migrations Flyway non modifiées
         run: |
