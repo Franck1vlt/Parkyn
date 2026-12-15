@@ -1,25 +1,11 @@
 package app.parkyn;
 
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import tools.jackson.databind.ObjectMapper;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.parkyn.dto.LoginRequest;
 import app.parkyn.dto.LoginResponse;
@@ -31,17 +17,40 @@ import app.parkyn.model.Vehicle;
 import app.parkyn.repository.UserRepository;
 import app.parkyn.repository.VehicleRepository;
 import app.parkyn.tenant.Tenants;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc
 @IntegrationTest
 public class VehicleControllerTest {
 
-    @Autowired MockMvc mockMvc;
-    @Autowired ObjectMapper objectMapper;
-    @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired VehicleRepository vehicleRepository;
-    @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    VehicleRepository vehicleRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
 
     private static final String TEST_EMAIL = "test@parkyn.app";
     private static final String TEST_PASSWORD = "Password123!";
@@ -50,7 +59,7 @@ public class VehicleControllerTest {
     @BeforeEach
     void setUp() {
         User user = new TestUsers(userRepository, jdbcTemplate, passwordEncoder)
-            .create(TEST_EMAIL, TEST_PASSWORD, User.Role.ADMIN);
+                .create(TEST_EMAIL, TEST_PASSWORD, User.Role.ADMIN);
 
         Vehicle vehicle = new Vehicle();
 
@@ -71,47 +80,40 @@ public class VehicleControllerTest {
         String token = getAccessToken();
 
         mockMvc.perform(get("/api/v1/vehicles")
-                .header("Authorization", "Bearer " + token)
-                .accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[0].plateNumber").isString())
-            .andExpect(jsonPath("$.content[0].brand").isString())
-            .andExpect(jsonPath("$.content[0].model").isString())
-            .andExpect(jsonPath("$.content[0].year").isNumber())
-            .andExpect(jsonPath("$.content[0].mileageKM").isNumber())
-            .andExpect(jsonPath("$.content[0].status").isString())
-            .andExpect(jsonPath("$.content[0].commissionedAt").isString())
-            .andExpect(jsonPath("$.content[0].createdAt").isString())
-            .andExpect(jsonPath("$.page.totalElements").value(1));
+                        .header("Authorization", "Bearer " + token)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].plateNumber").isString())
+                .andExpect(jsonPath("$.content[0].brand").isString())
+                .andExpect(jsonPath("$.content[0].model").isString())
+                .andExpect(jsonPath("$.content[0].year").isNumber())
+                .andExpect(jsonPath("$.content[0].mileageKM").isNumber())
+                .andExpect(jsonPath("$.content[0].status").isString())
+                .andExpect(jsonPath("$.content[0].commissionedAt").isString())
+                .andExpect(jsonPath("$.content[0].createdAt").isString())
+                .andExpect(jsonPath("$.page.totalElements").value(1));
     }
 
     @Test
     public void testAddVehicle() throws Exception {
         String token = getAccessToken();
         VehicleRequest request = new VehicleRequest(
-            "EF-456-IJ",
-            "Renault",
-            "Zoe",
-            2023,
-            21345,
-            Vehicle.VehicleCondition.GOOD,
-            LocalDate.of(2026, 4, 21)
-        );
+                "EF-456-IJ", "Renault", "Zoe", 2023, 21345, Vehicle.VehicleCondition.GOOD, LocalDate.of(2026, 4, 21));
 
         mockMvc.perform(post("/api/v1/vehicles")
-                .header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request))
-                .accept(MediaType.APPLICATION_JSON))
-            .andExpect(jsonPath("$.plateNumber").isString())
-            .andExpect(jsonPath("$.brand").isString())
-            .andExpect(jsonPath("$.model").isString())
-            .andExpect(jsonPath("$.year").isNumber())
-            .andExpect(jsonPath("$.mileageKM").isNumber())
-            .andExpect(jsonPath("$.status").isString())
-            .andExpect(jsonPath("$.commissionedAt").isString())
-            .andExpect(jsonPath("$.createdAt").isString())
-            .andExpect(status().isCreated());
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.plateNumber").isString())
+                .andExpect(jsonPath("$.brand").isString())
+                .andExpect(jsonPath("$.model").isString())
+                .andExpect(jsonPath("$.year").isNumber())
+                .andExpect(jsonPath("$.mileageKM").isNumber())
+                .andExpect(jsonPath("$.status").isString())
+                .andExpect(jsonPath("$.commissionedAt").isString())
+                .andExpect(jsonPath("$.createdAt").isString())
+                .andExpect(status().isCreated());
     }
 
     @Test
@@ -119,67 +121,60 @@ public class VehicleControllerTest {
         String token = getAccessToken();
 
         mockMvc.perform(get("/api/v1/vehicles/" + testVehicleId)
-                .header("Authorization", "Bearer " + token)
-                .accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.plateNumber").isString())
-            .andExpect(jsonPath("$.brand").isString())
-            .andExpect(jsonPath("$.model").isString())
-            .andExpect(jsonPath("$.year").isNumber())
-            .andExpect(jsonPath("$.mileageKM").isNumber())
-            .andExpect(jsonPath("$.status").isString())
-            .andExpect(jsonPath("$.commissionedAt").isString())
-            .andExpect(jsonPath("$.createdAt").isString());
+                        .header("Authorization", "Bearer " + token)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plateNumber").isString())
+                .andExpect(jsonPath("$.brand").isString())
+                .andExpect(jsonPath("$.model").isString())
+                .andExpect(jsonPath("$.year").isNumber())
+                .andExpect(jsonPath("$.mileageKM").isNumber())
+                .andExpect(jsonPath("$.status").isString())
+                .andExpect(jsonPath("$.commissionedAt").isString())
+                .andExpect(jsonPath("$.createdAt").isString());
     }
 
     @Test
     public void testUpdateVehicleById() throws Exception {
         String token = getAccessToken();
-        VehicleUpdateRequest request = new VehicleUpdateRequest(
-            null, 
-            null, 
-            null, 
-            2025, 
-            12500,
-            Vehicle.VehicleCondition.EXCELLENT,
-            null
-        );
+        VehicleUpdateRequest request =
+                new VehicleUpdateRequest(null, null, null, 2025, 12500, Vehicle.VehicleCondition.EXCELLENT, null);
 
         mockMvc.perform(patch("/api/v1/vehicles/" + testVehicleId)
-                .header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request))
-                .accept(MediaType.APPLICATION_JSON))
-            .andExpect(jsonPath("$.plateNumber").isString())
-            .andExpect(jsonPath("$.brand").isString())
-            .andExpect(jsonPath("$.model").isString())
-            .andExpect(jsonPath("$.year").isNumber())
-            .andExpect(jsonPath("$.mileageKM").isNumber())
-            .andExpect(jsonPath("$.status").isString())
-            .andExpect(jsonPath("$.commissionedAt").isString())
-            .andExpect(jsonPath("$.createdAt").isString())
-            .andExpect(status().isOk());
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.plateNumber").isString())
+                .andExpect(jsonPath("$.brand").isString())
+                .andExpect(jsonPath("$.model").isString())
+                .andExpect(jsonPath("$.year").isNumber())
+                .andExpect(jsonPath("$.mileageKM").isNumber())
+                .andExpect(jsonPath("$.status").isString())
+                .andExpect(jsonPath("$.commissionedAt").isString())
+                .andExpect(jsonPath("$.createdAt").isString())
+                .andExpect(status().isOk());
     }
 
     @Test
     public void testUpdateVehicleStatus() throws Exception {
         String token = getAccessToken();
         VehicleStatusRequest request = new VehicleStatusRequest(Vehicle.VehicleStatus.MAINTENANCE);
-        
+
         mockMvc.perform(patch("/api/v1/vehicles/" + testVehicleId + "/status")
-                .header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request))
-                .accept(MediaType.APPLICATION_JSON))
-            .andExpect(jsonPath("$.plateNumber").isString())
-            .andExpect(jsonPath("$.brand").isString())
-            .andExpect(jsonPath("$.model").isString())
-            .andExpect(jsonPath("$.year").isNumber())
-            .andExpect(jsonPath("$.mileageKM").isNumber())
-            .andExpect(jsonPath("$.status").isString())
-            .andExpect(jsonPath("$.commissionedAt").isString())
-            .andExpect(jsonPath("$.createdAt").isString())
-            .andExpect(status().isOk());
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.plateNumber").isString())
+                .andExpect(jsonPath("$.brand").isString())
+                .andExpect(jsonPath("$.model").isString())
+                .andExpect(jsonPath("$.year").isNumber())
+                .andExpect(jsonPath("$.mileageKM").isNumber())
+                .andExpect(jsonPath("$.status").isString())
+                .andExpect(jsonPath("$.commissionedAt").isString())
+                .andExpect(jsonPath("$.createdAt").isString())
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -187,21 +182,22 @@ public class VehicleControllerTest {
         String token = getAccessToken();
 
         mockMvc.perform(delete("/api/v1/vehicles/" + testVehicleId)
-                .header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isNoContent());
-
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
     }
 
     private String getAccessToken() throws Exception {
         LoginRequest request = new LoginRequest(TEST_EMAIL, TEST_PASSWORD);
         String response = mockMvc.perform(post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request))
-                .accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andReturn().getResponse().getContentAsString();
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return objectMapper.readValue(response, LoginResponse.class).accessToken();
     }
 }

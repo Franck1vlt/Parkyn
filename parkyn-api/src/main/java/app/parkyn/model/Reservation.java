@@ -1,12 +1,5 @@
 package app.parkyn.model;
 
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.TenantId;
-import org.hibernate.annotations.UpdateTimestamp;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,8 +11,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.OffsetDateTime;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.TenantId;
+import org.hibernate.annotations.UpdateTimestamp;
 
 @Getter
 @Setter
@@ -89,7 +87,7 @@ public class Reservation {
     @Column(name = "created_at", updatable = false, nullable = false)
     private OffsetDateTime createdAt;
 
-    @UpdateTimestamp 
+    @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 
@@ -137,10 +135,18 @@ public class Reservation {
     }
 
     public enum Status {
-        UPCOMING, AWAITING_HANDOVER, ON_HOLD, IN_PROGRESS, RETURNED, CANCELLED
+        UPCOMING,
+        AWAITING_HANDOVER,
+        ON_HOLD,
+        IN_PROGRESS,
+        RETURNED,
+        CANCELLED
     }
 
     public enum Condition {
-        EXCELLENT, GOOD, FAIR, POOR
+        EXCELLENT,
+        GOOD,
+        FAIR,
+        POOR
     }
 }

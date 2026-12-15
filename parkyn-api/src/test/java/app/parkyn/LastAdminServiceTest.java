@@ -5,13 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import app.parkyn.dto.UserUpdateRequest;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.service.UserService;
+import app.parkyn.tenant.TenantContext;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,12 +27,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-import app.parkyn.dto.UserUpdateRequest;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.service.UserService;
-import app.parkyn.tenant.TenantContext;
-
 /**
  * Règle du dernier administrateur testée directement sur UserService, sans passer par JwtAuthFilter.
  * L'acteur est un admin déjà désactivé en SQL : il ne compte pas, et prouve que le service se défend seul.
@@ -39,13 +37,22 @@ class LastAdminServiceTest {
     private static final UUID TENANT_A = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     // Phrase écrite en littéral : le test ne dépend pas de la constante de production
     private static final String LAST_ADMIN_MESSAGE =
-        "Impossible : l'entreprise doit garder au moins un administrateur actif";
+            "Impossible : l'entreprise doit garder au moins un administrateur actif";
 
-    @Autowired UserService userService;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired
+    UserService userService;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private TestUsers testUsersA;
@@ -66,9 +73,10 @@ class LastAdminServiceTest {
         User lastAdmin = testUsersA.createWithoutPassword("admin@a.test", User.Role.ADMIN);
         User disabledActor = createDisabledAdmin("actor@a.test");
 
-        ResponseStatusException error = assertThrows(ResponseStatusException.class,
-            () -> inTenantTransaction(() ->
-                userService.deleteUserById(userRepository.findById(disabledActor.getId()).orElseThrow(), lastAdmin.getId())));
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> inTenantTransaction(() -> userService.deleteUserById(
+                        userRepository.findById(disabledActor.getId()).orElseThrow(), lastAdmin.getId())));
 
         assertLastAdminRefusal(error);
         assertEquals("ACTIVE", statusOf(lastAdmin.getId()));
@@ -80,9 +88,12 @@ class LastAdminServiceTest {
         User disabledActor = createDisabledAdmin("actor@a.test");
         UserUpdateRequest deactivation = new UserUpdateRequest(null, null, null, null, null, false);
 
-        ResponseStatusException error = assertThrows(ResponseStatusException.class,
-            () -> inTenantTransaction(() ->
-                userService.updateUserById(userRepository.findById(disabledActor.getId()).orElseThrow(), lastAdmin.getId(), deactivation)));
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> inTenantTransaction(() -> userService.updateUserById(
+                        userRepository.findById(disabledActor.getId()).orElseThrow(),
+                        lastAdmin.getId(),
+                        deactivation)));
 
         assertLastAdminRefusal(error);
         assertEquals("ACTIVE", statusOf(lastAdmin.getId()));
@@ -100,15 +111,17 @@ class LastAdminServiceTest {
         try {
             deactivation = new TransactionTemplate(transactionManager).execute(txStatus -> {
                 jdbc.queryForList(
-                    "SELECT id FROM users WHERE tenant_id = ? AND status = 'ACTIVE' AND id = ? "
-                        + "AND id IN (SELECT ur.user_id FROM user_roles ur "
-                        + "JOIN role_permissions rp ON rp.role_id = ur.role_id "
-                        + "JOIN permissions p ON p.id = rp.permission_id WHERE p.code = 'roles:manage') "
-                        + "ORDER BY id FOR UPDATE",
-                    UUID.class, TENANT_A, otherAdmin.getId());
+                        "SELECT id FROM users WHERE tenant_id = ? AND status = 'ACTIVE' AND id = ? "
+                                + "AND id IN (SELECT ur.user_id FROM user_roles ur "
+                                + "JOIN role_permissions rp ON rp.role_id = ur.role_id "
+                                + "JOIN permissions p ON p.id = rp.permission_id WHERE p.code = 'roles:manage') "
+                                + "ORDER BY id FOR UPDATE",
+                        UUID.class,
+                        TENANT_A,
+                        otherAdmin.getId());
 
-                Future<?> running = executor.submit(() -> inTenantTransaction(() ->
-                    userService.deleteUserById(userRepository.findById(disabledActor.getId()).orElseThrow(), target.getId())));
+                Future<?> running = executor.submit(() -> inTenantTransaction(() -> userService.deleteUserById(
+                        userRepository.findById(disabledActor.getId()).orElseThrow(), target.getId())));
 
                 awaitSessionBlockedOnLock(running);
 
@@ -141,10 +154,12 @@ class LastAdminServiceTest {
         return admin;
     }
 
-    // Transaction ouverte DANS runAs (le tenant est lu à l'ouverture de la session) ; les rôles de l'acteur se chargent dedans
+    // Transaction ouverte DANS runAs (le tenant est lu à l'ouverture de la session) ; les rôles de l'acteur se chargent
+    // dedans
     private void inTenantTransaction(Runnable action) {
-        TenantContext.runAs(TENANT_A, () ->
-            new TransactionTemplate(transactionManager).executeWithoutResult(txStatus -> action.run()));
+        TenantContext.runAs(
+                TENANT_A,
+                () -> new TransactionTemplate(transactionManager).executeWithoutResult(txStatus -> action.run()));
     }
 
     private String statusOf(UUID userId) {
@@ -159,9 +174,9 @@ class LastAdminServiceTest {
                 fail("La désactivation s'est terminée avant d'attendre un verrou : " + outcomeOf(running));
             }
             Integer waiting = jdbc.queryForObject(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                    + "AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'",
-                Integer.class);
+                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                            + "AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'",
+                    Integer.class);
             if (waiting != null && waiting > 0) {
                 return;
             }

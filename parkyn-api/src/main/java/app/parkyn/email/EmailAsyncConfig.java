@@ -1,13 +1,13 @@
 package app.parkyn.email;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-@Configuration 
-@EnableAsync 
+@Configuration
+@EnableAsync
 public class EmailAsyncConfig {
 
     @Bean
@@ -24,5 +24,4 @@ public class EmailAsyncConfig {
         executor.setAwaitTerminationSeconds(30);
         return executor;
     }
-
 }

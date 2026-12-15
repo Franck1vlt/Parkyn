@@ -1,8 +1,9 @@
 package app.parkyn.email;
 
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -10,10 +11,6 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
-
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
-
 
 @Service
 public class EmailService {
@@ -23,8 +20,11 @@ public class EmailService {
     private final TemplateEngine templateEngine;
     private final String fromAddress;
 
-    public EmailService(JavaMailSender mailSender, MailDispatcher mailDispatcher, TemplateEngine templateEngine,
-                        @Value("${parkyn.mail.from}") String fromAddress) {
+    public EmailService(
+            JavaMailSender mailSender,
+            MailDispatcher mailDispatcher,
+            TemplateEngine templateEngine,
+            @Value("${parkyn.mail.from}") String fromAddress) {
         this.mailSender = mailSender;
         this.mailDispatcher = mailDispatcher;
         this.templateEngine = templateEngine;
@@ -56,5 +56,4 @@ public class EmailService {
         }
         mailDispatcher.dispatch(message);
     }
-
 }

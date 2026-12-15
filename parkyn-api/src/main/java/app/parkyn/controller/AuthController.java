@@ -1,21 +1,5 @@
 package app.parkyn.controller;
 
-import java.util.List;
-import java.util.UUID;
-
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.CookieValue;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
 import app.parkyn.dto.LoginRequest;
 import app.parkyn.dto.LoginResponse;
 import app.parkyn.dto.MeResponse;
@@ -31,11 +15,24 @@ import app.parkyn.service.AuthService;
 import app.parkyn.service.AuthTokens;
 import app.parkyn.service.ClientInfo;
 import app.parkyn.service.SessionService;
-import jakarta.servlet.http.HttpServletRequest;
 import app.parkyn.service.VerificationTokenService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -48,25 +45,29 @@ public class AuthController {
     private final ClientIpResolver clientIpResolver;
     private final SessionService sessionService;
 
-    @PublicEndpoint 
-    @PostMapping("/login") 
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest){
+    @PublicEndpoint
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(
+            @Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         AuthTokens tokens = authService.login(request, clientInfo(httpRequest));
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.create(tokens.refreshToken()).toString())
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        refreshTokenCookie.create(tokens.refreshToken()).toString())
                 .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.clearLegacy().toString())
                 .body(tokens.body());
     }
 
-    @PublicEndpoint 
-    @PostMapping("/refresh") 
+    @PublicEndpoint
+    @PostMapping("/refresh")
     public ResponseEntity<LoginResponse> refreshToken(
             @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
-            HttpServletRequest httpRequest
-        ) {
+            HttpServletRequest httpRequest) {
         AuthTokens tokens = authService.refresh(refreshToken, clientInfo(httpRequest));
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.create(tokens.refreshToken()).toString())
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        refreshTokenCookie.create(tokens.refreshToken()).toString())
                 .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.clearLegacy().toString())
                 .body(tokens.body());
     }
@@ -115,7 +116,7 @@ public class AuthController {
         return ResponseEntity.ok(authService.me(user));
     }
 
-    @PublicEndpoint 
+    @PublicEndpoint
     @PostMapping("/register")
     public ResponseEntity<Void> register(@Valid @RequestBody RegisterRequest request) {
         authService.createAccount(request);
@@ -129,7 +130,7 @@ public class AuthController {
         return ResponseEntity.ok().build();
     }
 
-    @PublicEndpoint 
+    @PublicEndpoint
     @PostMapping("/resend-verification")
     public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
         authService.resendVerification(request.email());
@@ -140,5 +141,4 @@ public class AuthController {
     private ClientInfo clientInfo(HttpServletRequest httpRequest) {
         return new ClientInfo(httpRequest.getHeader(HttpHeaders.USER_AGENT), clientIpResolver.resolve(httpRequest));
     }
-
 }

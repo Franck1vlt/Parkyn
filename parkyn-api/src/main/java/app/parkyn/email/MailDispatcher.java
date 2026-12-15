@@ -11,7 +11,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
-@Component 
+@Component
 public class MailDispatcher {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MailDispatcher.class);
@@ -29,8 +29,10 @@ public class MailDispatcher {
         } catch (MailException exception) {
             // Le message de l'exception peut citer l'adresse (réponse SMTP) : seul son type est journalisé.
             // La trace complète reste disponible en DEBUG, à n'activer que ponctuellement
-            LOGGER.error("Échec de l'envoi de l'email au domaine {} ({})",
-                    recipientDomains(message), exception.getClass().getSimpleName());
+            LOGGER.error(
+                    "Échec de l'envoi de l'email au domaine {} ({})",
+                    recipientDomains(message),
+                    exception.getClass().getSimpleName());
             LOGGER.debug("Détail de l'échec d'envoi", exception);
         }
     }
@@ -59,5 +61,4 @@ public class MailDispatcher {
             return "inconnu";
         }
     }
-
 }

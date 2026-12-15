@@ -6,8 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,10 +20,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.security.JwtService;
 
 /**
  * Auto-désactivation : personne ne peut désactiver son propre compte (DELETE ou PATCH active:false), refus 409.
@@ -36,19 +34,32 @@ class SelfDeactivationTest {
     // Phrase écrite en littéral : le test ne dépend pas de la constante de production
     private static final String SELF_DEACTIVATION_MESSAGE = "Vous ne pouvez pas désactiver votre propre compte";
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
 
     private TestUsers testUsersA;
     private TestUsers testUsersB;
 
     @BeforeEach
     void setUp() {
-        jdbc.update("INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
-            TENANT_A, "Entreprise A", TENANT_B, "Entreprise B");
+        jdbc.update(
+                "INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
+                TENANT_A,
+                "Entreprise A",
+                TENANT_B,
+                "Entreprise B");
         TestUsers testUsers = new TestUsers(userRepository, jdbc, passwordEncoder);
         testUsersA = testUsers.inTenant(TENANT_A);
         testUsersB = testUsers.inTenant(TENANT_B);
@@ -64,8 +75,8 @@ class SelfDeactivationTest {
         new TestSessions(jdbc).create(admin);
 
         deleteAs(admin, admin.getId())
-            .andExpect(status().isConflict())
-            .andExpect(content().string(SELF_DEACTIVATION_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(SELF_DEACTIVATION_MESSAGE));
 
         assertEquals("ACTIVE", statusOf(admin.getId()));
         assertEquals(1, activeSessionsOf(admin.getId()));
@@ -78,8 +89,8 @@ class SelfDeactivationTest {
         new TestSessions(jdbc).create(admin);
 
         patchAs(admin, admin.getId(), "{\"active\":false}")
-            .andExpect(status().isConflict())
-            .andExpect(content().string(SELF_DEACTIVATION_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(SELF_DEACTIVATION_MESSAGE));
 
         assertEquals("ACTIVE", statusOf(admin.getId()));
         assertEquals(1, activeSessionsOf(admin.getId()));
@@ -91,8 +102,8 @@ class SelfDeactivationTest {
 
         // Seul admin du tenant : la règle d'auto-désactivation passe avant celle du dernier admin
         deleteAs(admin, admin.getId())
-            .andExpect(status().isConflict())
-            .andExpect(content().string(SELF_DEACTIVATION_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(SELF_DEACTIVATION_MESSAGE));
 
         assertEquals("ACTIVE", statusOf(admin.getId()));
     }
@@ -104,10 +115,11 @@ class SelfDeactivationTest {
         User admin = testUsersA.createWithoutPassword("admin@a.test", User.Role.ADMIN);
 
         patchAs(admin, admin.getId(), "{\"firstname\":\"Nouveau\",\"active\":true}")
-            .andExpect(status().isOk());
+                .andExpect(status().isOk());
 
-        assertEquals("Nouveau", jdbc.queryForObject(
-            "SELECT first_name FROM users WHERE id = ?", String.class, admin.getId()));
+        assertEquals(
+                "Nouveau",
+                jdbc.queryForObject("SELECT first_name FROM users WHERE id = ?", String.class, admin.getId()));
         assertEquals("ACTIVE", statusOf(admin.getId()));
     }
 
@@ -138,9 +150,15 @@ class SelfDeactivationTest {
         new TestSessions(jdbc).create(driverA);
 
         String deleteBody = deleteAs(adminB, driverA.getId())
-            .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+                .andExpect(status().isNotFound())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         String patchBody = patchAs(adminB, driverA.getId(), "{\"active\":false}")
-            .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+                .andExpect(status().isNotFound())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         assertEquals(false, deleteBody.contains(SELF_DEACTIVATION_MESSAGE));
         assertEquals(false, patchBody.contains(SELF_DEACTIVATION_MESSAGE));
@@ -152,14 +170,14 @@ class SelfDeactivationTest {
 
     private ResultActions deleteAs(User actor, UUID userId) throws Exception {
         return mockMvc.perform(delete("/api/v1/users/" + userId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor)));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor)));
     }
 
     private ResultActions patchAs(User actor, UUID userId, String json) throws Exception {
         return mockMvc.perform(patch("/api/v1/users/" + userId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(json));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
     }
 
     private String statusOf(UUID userId) {
@@ -168,6 +186,6 @@ class SelfDeactivationTest {
 
     private int activeSessionsOf(UUID userId) {
         return jdbc.queryForObject(
-            "SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL", Integer.class, userId);
+                "SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL", Integer.class, userId);
     }
 }

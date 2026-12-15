@@ -14,12 +14,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.IntegrationTest;
+import app.parkyn.TestRequests;
+import app.parkyn.TestSessions;
+import app.parkyn.TestUsers;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.OffsetDateTime;
 import java.util.HexFormat;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,25 +38,22 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.jayway.jsonpath.JsonPath;
-
-import app.parkyn.IntegrationTest;
-import app.parkyn.TestRequests;
-import app.parkyn.TestSessions;
-import app.parkyn.TestUsers;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import jakarta.servlet.http.Cookie;
-
 // C4 : sessions actives (une par famille = un appareil), révocation par l'utilisateur, logout de l'appareil courant
 @AutoConfigureMockMvc
 @IntegrationTest
 public class ActiveSessionsTest {
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbcTemplate;
-    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     private static final String EMAIL = "alice@parkyn.app";
     private static final String OTHER_EMAIL = "bob@parkyn.app";
@@ -83,14 +87,17 @@ public class ActiveSessionsTest {
         Device phoneAfterRefresh = refresh(phone);
 
         mockMvc.perform(listSessions(laptop.accessToken(), phoneAfterRefresh.cookie()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(2)))
-            .andExpect(jsonPath("$[*].id", containsInAnyOrder(
-                familyOf(laptop.cookie()).toString(), familyOf(phoneAfterRefresh.cookie()).toString())))
-            .andExpect(jsonPath("$[*].user_agent", containsInAnyOrder("Laptop", "Phone")))
-            .andExpect(jsonPath("$[?(@.user_agent == 'Phone')].current").value(true))
-            .andExpect(jsonPath("$[?(@.user_agent == 'Laptop')].current").value(false))
-            .andExpect(jsonPath("$[0].ip", notNullValue()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath(
+                        "$[*].id",
+                        containsInAnyOrder(
+                                familyOf(laptop.cookie()).toString(),
+                                familyOf(phoneAfterRefresh.cookie()).toString())))
+                .andExpect(jsonPath("$[*].user_agent", containsInAnyOrder("Laptop", "Phone")))
+                .andExpect(jsonPath("$[?(@.user_agent == 'Phone')].current").value(true))
+                .andExpect(jsonPath("$[?(@.user_agent == 'Laptop')].current").value(false))
+                .andExpect(jsonPath("$[0].ip", notNullValue()));
     }
 
     // Connexion = première session de la famille (login), dernière activité = session active (dernier refresh)
@@ -100,15 +107,19 @@ public class ActiveSessionsTest {
         Device phoneAfterRefresh = refresh(phone);
         UUID family = familyOf(phone.cookie());
         OffsetDateTime loginAt = jdbcTemplate.queryForObject(
-            "SELECT MIN(created_at) FROM user_sessions WHERE family_id = ?", OffsetDateTime.class, family);
+                "SELECT MIN(created_at) FROM user_sessions WHERE family_id = ?", OffsetDateTime.class, family);
         OffsetDateTime refreshAt = jdbcTemplate.queryForObject(
-            "SELECT created_at FROM user_sessions WHERE family_id = ? AND revoked_at IS NULL", OffsetDateTime.class, family);
+                "SELECT created_at FROM user_sessions WHERE family_id = ? AND revoked_at IS NULL",
+                OffsetDateTime.class,
+                family);
         assertTrue(loginAt.isBefore(refreshAt), "Le refresh doit créer une session plus récente que le login");
 
         String body = mockMvc.perform(listSessions(phoneAfterRefresh.accessToken(), phoneAfterRefresh.cookie()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andReturn().getResponse().getContentAsString();
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         String signedInAt = JsonPath.read(body, "$[0].signed_in_at");
         String lastActiveAt = JsonPath.read(body, "$[0].last_active_at");
@@ -121,9 +132,9 @@ public class ActiveSessionsTest {
         Device laptop = loginWith(EMAIL, "Laptop");
 
         mockMvc.perform(listSessions(laptop.accessToken(), null))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].current").value(false));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].current").value(false));
     }
 
     @Test
@@ -135,9 +146,9 @@ public class ActiveSessionsTest {
         Device laptop = loginWith(EMAIL, "Laptop");
 
         mockMvc.perform(listSessions(laptop.accessToken(), laptop.cookie()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].user_agent").value("Laptop"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].user_agent").value("Laptop"));
     }
 
     @Test
@@ -149,9 +160,9 @@ public class ActiveSessionsTest {
         Device laptop = loginWith(EMAIL, "Laptop");
 
         mockMvc.perform(listSessions(laptop.accessToken(), laptop.cookie()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].user_agent").value("Laptop"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].user_agent").value("Laptop"));
     }
 
     // --- Révocation d'un appareil ---
@@ -162,7 +173,7 @@ public class ActiveSessionsTest {
         Device phone = loginWith(EMAIL, "Phone");
 
         mockMvc.perform(revokeSession(laptop.accessToken(), familyOf(phone.cookie())))
-            .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent());
 
         refreshRequest(phone.cookie()).andExpect(status().isUnauthorized());
         refreshRequest(laptop.cookie()).andExpect(status().isOk());
@@ -176,8 +187,8 @@ public class ActiveSessionsTest {
 
         // Même réponse qu'un id inexistant : on ne révèle pas que la famille existe
         mockMvc.perform(revokeSession(laptop.accessToken(), familyOf(bob.cookie())))
-            .andExpect(status().isNotFound())
-            .andExpect(content().string(SESSION_NOT_FOUND));
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(SESSION_NOT_FOUND));
 
         assertEquals(1, activeSessionsInFamily(bob.cookie()));
     }
@@ -189,8 +200,8 @@ public class ActiveSessionsTest {
         Device laptop = loginWith(EMAIL, "Laptop");
 
         mockMvc.perform(revokeSession(laptop.accessToken(), familyOf(carol.cookie())))
-            .andExpect(status().isNotFound())
-            .andExpect(content().string(SESSION_NOT_FOUND));
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(SESSION_NOT_FOUND));
 
         assertEquals(1, activeSessionsInFamily(carol.cookie()));
     }
@@ -200,20 +211,21 @@ public class ActiveSessionsTest {
         Device laptop = loginWith(EMAIL, "Laptop");
 
         mockMvc.perform(revokeSession(laptop.accessToken(), UUID.randomUUID()))
-            .andExpect(status().isNotFound())
-            .andExpect(content().string(SESSION_NOT_FOUND));
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(SESSION_NOT_FOUND));
     }
 
     // Famille expirée (non révoquée) : absente de la liste, donc même 404 qu'une famille inconnue
     @Test
     public void revokeExpiredFamilyIsNotFound() throws Exception {
         User alice = userRepository.findByEmail(EMAIL).orElseThrow();
-        Cookie expired = new Cookie("refresh_token", testSessions.create(alice, OffsetDateTime.now().minusMinutes(1)));
+        Cookie expired = new Cookie(
+                "refresh_token", testSessions.create(alice, OffsetDateTime.now().minusMinutes(1)));
         Device laptop = loginWith(EMAIL, "Laptop");
 
         mockMvc.perform(revokeSession(laptop.accessToken(), familyOf(expired)))
-            .andExpect(status().isNotFound())
-            .andExpect(content().string(SESSION_NOT_FOUND));
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(SESSION_NOT_FOUND));
     }
 
     // --- Déconnecter les autres appareils ---
@@ -225,7 +237,7 @@ public class ActiveSessionsTest {
         Device tablet = loginWith(EMAIL, "Tablet");
 
         mockMvc.perform(revokeOtherSessions(tablet.accessToken(), tablet.cookie()))
-            .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent());
 
         assertEquals(0, activeSessionsInFamily(laptop.cookie()));
         assertEquals(0, activeSessionsInFamily(phone.cookie()));
@@ -239,7 +251,7 @@ public class ActiveSessionsTest {
         Device laptop = loginWith(EMAIL, "Laptop");
 
         mockMvc.perform(revokeOtherSessions(laptop.accessToken(), laptop.cookie()))
-            .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent());
 
         assertEquals(1, activeSessionsInFamily(bob.cookie()));
     }
@@ -250,8 +262,7 @@ public class ActiveSessionsTest {
         Device laptop = loginWith(EMAIL, "Laptop");
         Device phone = loginWith(EMAIL, "Phone");
 
-        mockMvc.perform(revokeOtherSessions(laptop.accessToken(), null))
-            .andExpect(status().isNoContent());
+        mockMvc.perform(revokeOtherSessions(laptop.accessToken(), null)).andExpect(status().isNoContent());
 
         assertEquals(0, activeSessionsInFamily(laptop.cookie()));
         assertEquals(0, activeSessionsInFamily(phone.cookie()));
@@ -264,8 +275,7 @@ public class ActiveSessionsTest {
         Device bob = loginWith(OTHER_EMAIL, "Bob");
         Device laptop = loginWith(EMAIL, "Laptop");
 
-        mockMvc.perform(revokeOtherSessions(laptop.accessToken(), bob.cookie()))
-            .andExpect(status().isNoContent());
+        mockMvc.perform(revokeOtherSessions(laptop.accessToken(), bob.cookie())).andExpect(status().isNoContent());
 
         assertEquals(0, activeSessionsInFamily(laptop.cookie()));
         assertEquals(1, activeSessionsInFamily(bob.cookie()));
@@ -324,9 +334,9 @@ public class ActiveSessionsTest {
         logout(phone).andExpect(status().isNoContent());
 
         mockMvc.perform(listSessions(laptop.accessToken(), laptop.cookie()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].user_agent").value("Laptop"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].user_agent").value("Laptop"));
     }
 
     // Limite connue : la révocation coupe le refresh, pas l'access token déjà émis (valable jusqu'à son expiration)
@@ -336,12 +346,12 @@ public class ActiveSessionsTest {
         Device phone = loginWith(EMAIL, "Phone");
 
         mockMvc.perform(revokeSession(laptop.accessToken(), familyOf(phone.cookie())))
-            .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent());
         refreshRequest(phone.cookie()).andExpect(status().isUnauthorized());
 
         // Le téléphone révoqué révoque encore l'ordinateur avec son ancien access token
         mockMvc.perform(revokeSession(phone.accessToken(), familyOf(laptop.cookie())))
-            .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent());
 
         assertEquals(0, activeSessionsInFamily(laptop.cookie()));
     }
@@ -357,8 +367,8 @@ public class ActiveSessionsTest {
         Device adminDevice = loginWith(admin.getEmail(), "Admin");
 
         mockMvc.perform(delete("/api/v1/users/" + alice.getId())
-                .header("Authorization", "Bearer " + adminDevice.accessToken()))
-            .andExpect(status().isNoContent());
+                        .header("Authorization", "Bearer " + adminDevice.accessToken()))
+                .andExpect(status().isNoContent());
 
         // Révocation immédiate en base, sans attendre un refresh
         assertEquals(0, activeSessionsInFamily(laptop.cookie()));
@@ -374,10 +384,10 @@ public class ActiveSessionsTest {
         Device adminDevice = loginWith(admin.getEmail(), "Admin");
 
         mockMvc.perform(patch("/api/v1/users/" + alice.getId())
-                .header("Authorization", "Bearer " + adminDevice.accessToken())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"active\":false}"))
-            .andExpect(status().isOk());
+                        .header("Authorization", "Bearer " + adminDevice.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isOk());
 
         assertEquals(0, activeSessionsInFamily(laptop.cookie()));
     }
@@ -391,22 +401,22 @@ public class ActiveSessionsTest {
 
     private Device loginWith(String email, String userAgent) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
-                .header("User-Agent", userAgent)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
-            .andExpect(status().isOk())
-            .andReturn();
+                        .header("User-Agent", userAgent)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
         return deviceOf(result, userAgent);
     }
 
     // Le navigateur renvoie son user agent à chaque refresh : la nouvelle session de la famille le garde
     private Device refresh(Device device) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/refresh")
-                .header("User-Agent", device.userAgent())
-                .with(TestRequests.csrfToken())
-                .cookie(device.cookie()))
-            .andExpect(status().isOk())
-            .andReturn();
+                        .header("User-Agent", device.userAgent())
+                        .with(TestRequests.csrfToken())
+                        .cookie(device.cookie()))
+                .andExpect(status().isOk())
+                .andReturn();
         return deviceOf(result, device.userAgent());
     }
 
@@ -418,9 +428,8 @@ public class ActiveSessionsTest {
     }
 
     private ResultActions refreshRequest(Cookie cookie) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/refresh")
-            .with(TestRequests.csrfToken())
-            .cookie(cookie));
+        return mockMvc.perform(
+                post("/api/v1/auth/refresh").with(TestRequests.csrfToken()).cookie(cookie));
     }
 
     private ResultActions logout(Device device) throws Exception {
@@ -457,14 +466,16 @@ public class ActiveSessionsTest {
     // Requêtes SQL directes : le test lit ce qui est réellement en base
     private UUID familyOf(Cookie cookie) throws Exception {
         return jdbcTemplate.queryForObject(
-            "SELECT family_id FROM user_sessions WHERE refresh_token_hash = ?",
-            UUID.class, sha256Hex(cookie.getValue()));
+                "SELECT family_id FROM user_sessions WHERE refresh_token_hash = ?",
+                UUID.class,
+                sha256Hex(cookie.getValue()));
     }
 
     private int activeSessionsInFamily(Cookie cookie) throws Exception {
         return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user_sessions WHERE family_id = ? AND revoked_at IS NULL",
-            Integer.class, familyOf(cookie));
+                "SELECT COUNT(*) FROM user_sessions WHERE family_id = ? AND revoked_at IS NULL",
+                Integer.class,
+                familyOf(cookie));
     }
 
     private static String sha256Hex(String value) throws Exception {

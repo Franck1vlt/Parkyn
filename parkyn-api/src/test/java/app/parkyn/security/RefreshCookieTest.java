@@ -1,15 +1,23 @@
 package app.parkyn.security;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.parkyn.IntegrationTest;
+import app.parkyn.TestRequests;
+import app.parkyn.TestSessions;
+import app.parkyn.TestUsers;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -19,7 +27,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,25 +39,24 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.jayway.jsonpath.JsonPath;
-
-import app.parkyn.repository.UserRepository;
-import app.parkyn.IntegrationTest;
-import app.parkyn.TestRequests;
-import app.parkyn.TestSessions;
-import app.parkyn.TestUsers;
-import app.parkyn.model.User;
-import jakarta.servlet.http.Cookie;
-
 @AutoConfigureMockMvc
 @IntegrationTest
 public class RefreshCookieTest {
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbcTemplate;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Value("${jwt.refresh-expiration-days}") long refreshDays;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Value("${jwt.refresh-expiration-days}")
+    long refreshDays;
 
     private TestSessions testSessions;
 
@@ -61,30 +67,28 @@ public class RefreshCookieTest {
 
     @BeforeEach
     void setUp() {
-        new TestUsers(userRepository, jdbcTemplate, passwordEncoder)
-            .create(EMAIL, PASSWORD, User.Role.DRIVER);
+        new TestUsers(userRepository, jdbcTemplate, passwordEncoder).create(EMAIL, PASSWORD, User.Role.DRIVER);
         testSessions = new TestSessions(jdbcTemplate);
     }
 
-    @Test 
+    @Test
     public void loginSetsRefreshCookie() throws Exception {
-        login()
-            .andExpect(cookie().exists("refresh_token"))
-            .andExpect(cookie().httpOnly("refresh_token", true))
-            .andExpect(cookie().secure("refresh_token", true))
-            .andExpect(cookie().sameSite("refresh_token", "Strict"))
-            .andExpect(cookie().path("refresh_token", "/api/v1/auth"))
-            .andExpect(cookie().maxAge("refresh_token", (int) Duration.ofDays(refreshDays).toSeconds()));
+        login().andExpect(cookie().exists("refresh_token"))
+                .andExpect(cookie().httpOnly("refresh_token", true))
+                .andExpect(cookie().secure("refresh_token", true))
+                .andExpect(cookie().sameSite("refresh_token", "Strict"))
+                .andExpect(cookie().path("refresh_token", "/api/v1/auth"))
+                .andExpect(cookie().maxAge("refresh_token", (int)
+                        Duration.ofDays(refreshDays).toSeconds()));
     }
 
-    @Test 
+    @Test
     public void loginBodyHasNoRefreshToken() throws Exception {
-        login()
-            .andExpect(jsonPath("$.refresh_token").doesNotExist())
-            .andExpect(jsonPath("$.access_token").exists());
+        login().andExpect(jsonPath("$.refresh_token").doesNotExist())
+                .andExpect(jsonPath("$.access_token").exists());
     }
 
-    @Test 
+    @Test
     public void refreshWithCookieReturnsNewAccessToken() throws Exception {
         MvcResult result = login().andReturn();
 
@@ -92,15 +96,16 @@ public class RefreshCookieTest {
         assertNotNull(refreshCookie);
 
         MvcResult refreshResult = mockMvc.perform(post("/api/v1/auth/refresh")
-                .with(TestRequests.csrfToken())
-                .cookie(refreshCookie))
+                        .with(TestRequests.csrfToken())
+                        .cookie(refreshCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.access_token").exists())
-            .andExpect(cookie().exists("refresh_token"))
-            .andExpect(cookie().httpOnly("refresh_token", true))
-            .andExpect(cookie().path("refresh_token", "/api/v1/auth"))
-            .andExpect(cookie().maxAge("refresh_token", (int) Duration.ofDays(refreshDays).toSeconds()))
-            .andReturn();
+                .andExpect(cookie().exists("refresh_token"))
+                .andExpect(cookie().httpOnly("refresh_token", true))
+                .andExpect(cookie().path("refresh_token", "/api/v1/auth"))
+                .andExpect(cookie().maxAge("refresh_token", (int)
+                        Duration.ofDays(refreshDays).toSeconds()))
+                .andReturn();
 
         var rotatedRefreshCookie = refreshResult.getResponse().getCookie("refresh_token");
         assertNotNull(rotatedRefreshCookie);
@@ -109,19 +114,18 @@ public class RefreshCookieTest {
 
     @Test
     public void refreshWithoutCookieIsRejected() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/refresh")
-                .with(TestRequests.csrfToken()))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string(SESSION_EXPIRED));
+        mockMvc.perform(post("/api/v1/auth/refresh").with(TestRequests.csrfToken()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string(SESSION_EXPIRED));
     }
 
-    @Test 
+    @Test
     public void refreshWithUnknownCookieIsRejected() throws Exception {
         mockMvc.perform(post("/api/v1/auth/refresh")
-                .with(TestRequests.csrfToken())
-                .cookie(new Cookie("refresh_token", "inconnu")))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string(SESSION_EXPIRED));
+                        .with(TestRequests.csrfToken())
+                        .cookie(new Cookie("refresh_token", "inconnu")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string(SESSION_EXPIRED));
     }
 
     @Test
@@ -130,14 +134,14 @@ public class RefreshCookieTest {
         String refreshToken = testSessions.create(user);
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                .with(TestRequests.csrfToken())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refresh_token\":\"" + refreshToken + "\"}"))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string(SESSION_EXPIRED));
+                        .with(TestRequests.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refresh_token\":\"" + refreshToken + "\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string(SESSION_EXPIRED));
     }
 
-    @Test 
+    @Test
     public void oldRefreshCookieIsRejectedAfterRotation() throws Exception {
         MvcResult loginResult = login().andReturn();
 
@@ -145,15 +149,15 @@ public class RefreshCookieTest {
         assertNotNull(refreshCookie);
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                .with(TestRequests.csrfToken())
-                .cookie(refreshCookie))
-            .andExpect(status().isOk());
+                        .with(TestRequests.csrfToken())
+                        .cookie(refreshCookie))
+                .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                .with(TestRequests.csrfToken())
-                .cookie(refreshCookie))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string(SESSION_EXPIRED));
+                        .with(TestRequests.csrfToken())
+                        .cookie(refreshCookie))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string(SESSION_EXPIRED));
     }
 
     @Test
@@ -162,31 +166,29 @@ public class RefreshCookieTest {
         String refreshToken = testSessions.create(user, OffsetDateTime.now().minusMinutes(1));
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                .with(TestRequests.csrfToken())
-                .cookie(new Cookie("refresh_token", refreshToken)))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string(SESSION_EXPIRED));
+                        .with(TestRequests.csrfToken())
+                        .cookie(new Cookie("refresh_token", refreshToken)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string(SESSION_EXPIRED));
     }
 
-    @Test 
+    @Test
     public void logoutClearsRefreshCookie() throws Exception {
         MvcResult loginResult = login().andReturn();
 
         Cookie refreshCookie = loginResult.getResponse().getCookie("refresh_token");
         assertNotNull(refreshCookie);
-        String accessToken = JsonPath.read(
-            loginResult.getResponse().getContentAsString(), "$.access_token");
+        String accessToken = JsonPath.read(loginResult.getResponse().getContentAsString(), "$.access_token");
 
-        mockMvc.perform(post("/api/v1/auth/logout")
-                .header("Authorization", "Bearer " + accessToken))
-            .andExpect(status().isNoContent())
-            .andExpect(cookie().exists("refresh_token"))
-            .andExpect(cookie().value("refresh_token", ""))
-            .andExpect(cookie().maxAge("refresh_token", 0))
-            .andExpect(cookie().path("refresh_token", "/api/v1/auth"))
-            .andExpect(cookie().httpOnly("refresh_token", true))
-            .andExpect(cookie().secure("refresh_token", true))
-            .andExpect(cookie().sameSite("refresh_token", "Strict"));
+        mockMvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().exists("refresh_token"))
+                .andExpect(cookie().value("refresh_token", ""))
+                .andExpect(cookie().maxAge("refresh_token", 0))
+                .andExpect(cookie().path("refresh_token", "/api/v1/auth"))
+                .andExpect(cookie().httpOnly("refresh_token", true))
+                .andExpect(cookie().secure("refresh_token", true))
+                .andExpect(cookie().sameSite("refresh_token", "Strict"));
     }
 
     // Transition C4 : un cookie émis avant C4 (Path=/api/v1/auth/refresh) serait envoyé en premier sur /refresh
@@ -202,20 +204,20 @@ public class RefreshCookieTest {
         assertNotNull(refreshCookie);
 
         assertClearsLegacyCookie(mockMvc.perform(post("/api/v1/auth/refresh")
-                .with(TestRequests.csrfToken())
-                .cookie(refreshCookie))
-            .andExpect(status().isOk())
-            .andReturn());
+                        .with(TestRequests.csrfToken())
+                        .cookie(refreshCookie))
+                .andExpect(status().isOk())
+                .andReturn());
     }
 
     @Test
     public void logoutClearsLegacyRefreshCookie() throws Exception {
         String accessToken = JsonPath.read(login().andReturn().getResponse().getContentAsString(), "$.access_token");
 
-        assertClearsLegacyCookie(mockMvc.perform(post("/api/v1/auth/logout")
-                .header("Authorization", "Bearer " + accessToken))
-            .andExpect(status().isNoContent())
-            .andReturn());
+        assertClearsLegacyCookie(
+                mockMvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer " + accessToken))
+                        .andExpect(status().isNoContent())
+                        .andReturn());
     }
 
     @Test
@@ -224,20 +226,19 @@ public class RefreshCookieTest {
 
         Cookie refreshCookie = loginResult.getResponse().getCookie("refresh_token");
         assertNotNull(refreshCookie);
-        String accessToken = JsonPath.read(
-            loginResult.getResponse().getContentAsString(), "$.access_token");
+        String accessToken = JsonPath.read(loginResult.getResponse().getContentAsString(), "$.access_token");
 
         // Depuis C4, le cookie (Path /api/v1/auth) accompagne le logout : il désigne la session à révoquer
         mockMvc.perform(post("/api/v1/auth/logout")
-                .header("Authorization", "Bearer " + accessToken)
-                .cookie(refreshCookie))
-            .andExpect(status().isNoContent());
+                        .header("Authorization", "Bearer " + accessToken)
+                        .cookie(refreshCookie))
+                .andExpect(status().isNoContent());
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                .with(TestRequests.csrfToken())
-                .cookie(refreshCookie))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string(SESSION_EXPIRED));
+                        .with(TestRequests.csrfToken())
+                        .cookie(refreshCookie))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string(SESSION_EXPIRED));
     }
 
     @Test
@@ -261,11 +262,11 @@ public class RefreshCookieTest {
                         ready.countDown();
                         assertTrue(start.await(5, TimeUnit.SECONDS), "Départ jamais donné");
                         return mockMvc.perform(post("/api/v1/auth/refresh")
-                                .with(TestRequests.csrfToken())
-                                .cookie(refreshCookie))
-                            .andReturn()
-                            .getResponse()
-                            .getStatus();
+                                        .with(TestRequests.csrfToken())
+                                        .cookie(refreshCookie))
+                                .andReturn()
+                                .getResponse()
+                                .getStatus();
                     }));
                 }
                 assertTrue(ready.await(5, TimeUnit.SECONDS), "Threads jamais prêts");
@@ -279,12 +280,15 @@ public class RefreshCookieTest {
 
                 long ok = statuses.stream().filter(status -> status == 200).count();
                 assertEquals(1, ok, () -> "Statuts : " + statuses);
-                assertEquals(THREADS - 1,
-                    statuses.stream().filter(status -> status == 401).count());
+                assertEquals(
+                        THREADS - 1,
+                        statuses.stream().filter(status -> status == 401).count());
 
                 Integer activeAfter = activeSessions(user);
-                assertEquals(activeBefore, activeAfter,
-                    () -> "Tokens actifs avant/après : " + activeBefore + "/" + activeAfter);
+                assertEquals(
+                        activeBefore,
+                        activeAfter,
+                        () -> "Tokens actifs avant/après : " + activeBefore + "/" + activeAfter);
             } finally {
                 executor.shutdownNow();
                 executor.awaitTermination(5, TimeUnit.SECONDS);
@@ -295,24 +299,25 @@ public class RefreshCookieTest {
     // --- Helpers ---
     private ResultActions login() throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}"))
-            .andExpect(status().isOk());
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk());
     }
 
     private void assertClearsLegacyCookie(MvcResult result) {
         List<String> setCookies = result.getResponse().getHeaders("Set-Cookie");
-        assertTrue(setCookies.stream().anyMatch(header -> header.startsWith("refresh_token=;")
-                && header.contains("Path=/api/v1/auth/refresh")
-                && header.contains("Max-Age=0")),
-            () -> "Ancien cookie non effacé : " + setCookies);
+        assertTrue(
+                setCookies.stream()
+                        .anyMatch(header -> header.startsWith("refresh_token=;")
+                                && header.contains("Path=/api/v1/auth/refresh")
+                                && header.contains("Max-Age=0")),
+                () -> "Ancien cookie non effacé : " + setCookies);
     }
 
     private Integer activeSessions(User user) {
         return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user_sessions "
-                + "WHERE user_id = ? AND revoked_at IS NULL",
-            Integer.class,
-            user.getId());
+                "SELECT COUNT(*) FROM user_sessions " + "WHERE user_id = ? AND revoked_at IS NULL",
+                Integer.class,
+                user.getId());
     }
 }

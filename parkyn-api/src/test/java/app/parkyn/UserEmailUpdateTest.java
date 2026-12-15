@@ -7,8 +7,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,10 +23,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.security.JwtService;
 
 /**
  * Changement d'email par PATCH /users/{id} : l'unicité est globale (tous tenants), un email pris répond 409.
@@ -39,11 +37,20 @@ class UserEmailUpdateTest {
     // Phrase écrite en littéral : le test ne dépend pas de la constante de production
     private static final String EMAIL_TAKEN_MESSAGE = "Cette adresse email est déjà utilisée";
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
 
     private User adminA;
     private User agentA;
@@ -54,8 +61,12 @@ class UserEmailUpdateTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.update("INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
-            TENANT_A, "Entreprise A", TENANT_B, "Entreprise B");
+        jdbc.update(
+                "INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
+                TENANT_A,
+                "Entreprise A",
+                TENANT_B,
+                "Entreprise B");
         TestUsers testUsers = new TestUsers(userRepository, jdbc, passwordEncoder);
         TestUsers testUsersA = testUsers.inTenant(TENANT_A);
         TestUsers testUsersB = testUsers.inTenant(TENANT_B);
@@ -75,8 +86,8 @@ class UserEmailUpdateTest {
         String before = snapshotOfUsers();
 
         patchAs(adminA, driverA.getId(), "{\"email\":\"driver2@a.test\"}")
-            .andExpect(status().isConflict())
-            .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
 
         assertEquals(before, snapshotOfUsers());
         assertEquals("driver@a.test", emailOf(driverA.getId()));
@@ -87,12 +98,16 @@ class UserEmailUpdateTest {
         String before = snapshotOfUsers();
 
         String sameTenantBody = patchAs(adminA, driverA.getId(), "{\"email\":\"driver2@a.test\"}")
-            .andExpect(status().isConflict())
-            .andReturn().getResponse().getContentAsString();
+                .andExpect(status().isConflict())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         String otherTenantBody = patchAs(adminA, driverA.getId(), "{\"email\":\"driver@b.test\"}")
-            .andExpect(status().isConflict())
-            .andExpect(content().string(EMAIL_TAKEN_MESSAGE))
-            .andReturn().getResponse().getContentAsString();
+                .andExpect(status().isConflict())
+                .andExpect(content().string(EMAIL_TAKEN_MESSAGE))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         // Le propriétaire de l'email (chez A ou chez B) ne se devine pas à la réponse
         assertEquals(sameTenantBody, otherTenantBody);
@@ -104,8 +119,8 @@ class UserEmailUpdateTest {
         String before = snapshotOfUsers();
 
         patchAs(adminA, agentA.getId(), "{\"email\":\"DRIVER@A.TEST\"}")
-            .andExpect(status().isConflict())
-            .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
 
         assertEquals(before, snapshotOfUsers());
     }
@@ -115,10 +130,12 @@ class UserEmailUpdateTest {
         new TestSessions(jdbc).create(driverA);
         String before = snapshotOfUsers();
 
-        patchAs(adminA, driverA.getId(),
-            "{\"firstname\":\"Pirate\",\"role\":\"AGENT\",\"active\":false,\"email\":\"driver2@a.test\"}")
-            .andExpect(status().isConflict())
-            .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
+        patchAs(
+                        adminA,
+                        driverA.getId(),
+                        "{\"firstname\":\"Pirate\",\"role\":\"AGENT\",\"active\":false,\"email\":\"driver2@a.test\"}")
+                .andExpect(status().isConflict())
+                .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
 
         assertEquals(before, snapshotOfUsers());
         assertEquals("ACTIVE", statusOf(driverA.getId()));
@@ -132,8 +149,8 @@ class UserEmailUpdateTest {
         String before = snapshotOfUsers();
 
         patchAs(adminA, driverA.getId(), "{\"email\":\"driver2@a.test\"}")
-            .andExpect(status().isConflict())
-            .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
 
         assertEquals(before, snapshotOfUsers());
     }
@@ -143,8 +160,8 @@ class UserEmailUpdateTest {
     @Test
     void sameEmailIsNotAConflict() throws Exception {
         patchAs(adminA, driverA.getId(), "{\"firstname\":\"Nouveau\",\"email\":\"driver@a.test\"}")
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.email").value("driver@a.test"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("driver@a.test"));
 
         assertEquals("driver@a.test", emailOf(driverA.getId()));
         assertEquals("Nouveau", firstNameOf(driverA.getId()));
@@ -153,8 +170,8 @@ class UserEmailUpdateTest {
     @Test
     void sameEmailInOtherCaseIsNotAConflict() throws Exception {
         patchAs(adminA, driverA.getId(), "{\"email\":\"DRIVER@A.TEST\"}")
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.email").value("driver@a.test"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("driver@a.test"));
 
         assertEquals("driver@a.test", emailOf(driverA.getId()));
     }
@@ -162,8 +179,8 @@ class UserEmailUpdateTest {
     @Test
     void freeEmailIsUpdated() throws Exception {
         patchAs(adminA, driverA.getId(), "{\"email\":\"Free@A.test\"}")
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.email").value("free@a.test"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("free@a.test"));
 
         assertEquals("free@a.test", emailOf(driverA.getId()));
         assertEquals(0, countUsersWithEmail("driver@a.test"));
@@ -176,8 +193,7 @@ class UserEmailUpdateTest {
         String before = snapshotOfUsers();
 
         // Un agent ne gère pas un administrateur : 403, même si l'email demandé est pris
-        patchAs(agentA, adminA.getId(), "{\"email\":\"driver2@a.test\"}")
-            .andExpect(status().isForbidden());
+        patchAs(agentA, adminA.getId(), "{\"email\":\"driver2@a.test\"}").andExpect(status().isForbidden());
 
         assertEquals(before, snapshotOfUsers());
     }
@@ -186,8 +202,7 @@ class UserEmailUpdateTest {
     void driverWithoutPermissionGets403NotConflict() throws Exception {
         String before = snapshotOfUsers();
 
-        patchAs(driverA, otherDriverA.getId(), "{\"email\":\"admin@a.test\"}")
-            .andExpect(status().isForbidden());
+        patchAs(driverA, otherDriverA.getId(), "{\"email\":\"admin@a.test\"}").andExpect(status().isForbidden());
 
         assertEquals(before, snapshotOfUsers());
     }
@@ -197,11 +212,15 @@ class UserEmailUpdateTest {
         String before = snapshotOfUsers();
 
         String otherTenantBody = patchAs(adminB, driverA.getId(), "{\"email\":\"driver2@a.test\"}")
-            .andExpect(status().isNotFound())
-            .andReturn().getResponse().getContentAsString();
+                .andExpect(status().isNotFound())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         String unknownIdBody = patchAs(adminB, UUID.randomUUID(), "{\"email\":\"driver2@a.test\"}")
-            .andExpect(status().isNotFound())
-            .andReturn().getResponse().getContentAsString();
+                .andExpect(status().isNotFound())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         assertEquals(unknownIdBody, otherTenantBody);
         assertFalse(otherTenantBody.contains(EMAIL_TAKEN_MESSAGE));
@@ -216,8 +235,8 @@ class UserEmailUpdateTest {
         String before = snapshotOfUsers();
 
         patchAs(adminA, driverA.getId(), "{\"email\":\"" + email + "\"}")
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.email").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.email").isNotEmpty());
 
         assertEquals(before, snapshotOfUsers());
     }
@@ -228,8 +247,8 @@ class UserEmailUpdateTest {
         String before = snapshotOfUsers();
 
         patchAs(adminA, driverA.getId(), "{\"email\":\"" + email + "\"}")
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.email").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.email").isNotEmpty());
 
         assertEquals(before, snapshotOfUsers());
     }
@@ -239,8 +258,8 @@ class UserEmailUpdateTest {
     @ValueSource(strings = {"{\"firstname\":\"Nouveau\"}", "{\"firstname\":\"Nouveau\",\"email\":null}"})
     void absentOrNullEmailLeavesEmailUnchanged(String body) throws Exception {
         patchAs(adminA, driverA.getId(), body)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.email").value("driver@a.test"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("driver@a.test"));
 
         assertEquals("driver@a.test", emailOf(driverA.getId()));
         assertEquals("Nouveau", firstNameOf(driverA.getId()));
@@ -250,18 +269,18 @@ class UserEmailUpdateTest {
 
     private ResultActions patchAs(User actor, UUID userId, String json) throws Exception {
         return mockMvc.perform(patch("/api/v1/users/" + userId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(json));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
     }
 
     // État de tous les comptes (tous tenants), rôles compris
     private String snapshotOfUsers() {
-        return jdbc.queryForList(
-            "SELECT u.id, u.tenant_id, u.email, u.first_name, u.last_name, u.status, u.is_active, "
-                + "(SELECT string_agg(r.name, ',') FROM user_roles ur JOIN roles r ON r.id = ur.role_id "
-                + "WHERE ur.user_id = u.id) AS roles "
-                + "FROM users u ORDER BY u.email").toString();
+        return jdbc.queryForList("SELECT u.id, u.tenant_id, u.email, u.first_name, u.last_name, u.status, u.is_active, "
+                        + "(SELECT string_agg(r.name, ',') FROM user_roles ur JOIN roles r ON r.id = ur.role_id "
+                        + "WHERE ur.user_id = u.id) AS roles "
+                        + "FROM users u ORDER BY u.email")
+                .toString();
     }
 
     private String emailOf(UUID userId) {
@@ -282,6 +301,6 @@ class UserEmailUpdateTest {
 
     private int activeSessionsOf(UUID userId) {
         return jdbc.queryForObject(
-            "SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL", Integer.class, userId);
+                "SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL", Integer.class, userId);
     }
 }

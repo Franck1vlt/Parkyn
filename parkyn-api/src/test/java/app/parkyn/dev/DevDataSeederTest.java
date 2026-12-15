@@ -10,10 +10,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.IntegrationTest;
+import app.parkyn.TestUsers;
+import app.parkyn.dto.LoginRequest;
+import app.parkyn.dto.LoginResponse;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,13 +31,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-
-import app.parkyn.IntegrationTest;
-import app.parkyn.TestUsers;
-import app.parkyn.dto.LoginRequest;
-import app.parkyn.dto.LoginResponse;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
 import tools.jackson.databind.ObjectMapper;
 
 // Le profil "test" (propriétés de test) se combine avec "dev" (le seeder n'existe qu'avec lui)
@@ -58,12 +56,23 @@ public class DevDataSeederTest {
     // Une réservation par statut utile et par tenant : à venir, en cours, terminée, annulée
     private static final int RESERVATIONS_PER_TENANT = 4;
 
-    @Autowired DevDataSeeder seeder;
-    @Autowired MockMvc mockMvc;
-    @Autowired ObjectMapper objectMapper;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired
+    DevDataSeeder seeder;
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     @Test
     public void seedsTwoTenantsWithAdminAgentDriver() throws Exception {
@@ -88,7 +97,8 @@ public class DevDataSeederTest {
 
         for (Map<String, Object> account : jdbc.queryForList(
                 "SELECT email, status, is_active, hashed_pwd FROM users WHERE tenant_id IN (?, ?)",
-                RENT_ID, LOGISTICS_ID)) {
+                RENT_ID,
+                LOGISTICS_ID)) {
             String email = (String) account.get("email");
             assertEquals(email.toLowerCase(), email, "L'email doit être en minuscules");
             assertEquals("ACTIVE", account.get("status"), email);
@@ -109,9 +119,12 @@ public class DevDataSeederTest {
 
         for (String email : seedEmails()) {
             String body = login(email, PASSWORD)
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-            String accessToken = objectMapper.readValue(body, LoginResponse.class).accessToken();
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            String accessToken =
+                    objectMapper.readValue(body, LoginResponse.class).accessToken();
             assertTrue(accessToken != null && !accessToken.isBlank(), "Jeton d'accès attendu pour " + email);
         }
 
@@ -127,7 +140,8 @@ public class DevDataSeederTest {
         assertEquals(RENT_PLATES.size(), count("SELECT COUNT(*) FROM vehicles WHERE tenant_id = ?", RENT_ID));
         assertEquals(LOGISTICS_PLATES.size(), count("SELECT COUNT(*) FROM vehicles WHERE tenant_id = ?", LOGISTICS_ID));
         assertEquals(RESERVATIONS_PER_TENANT, count("SELECT COUNT(*) FROM reservations WHERE tenant_id = ?", RENT_ID));
-        assertEquals(RESERVATIONS_PER_TENANT, count("SELECT COUNT(*) FROM reservations WHERE tenant_id = ?", LOGISTICS_ID));
+        assertEquals(
+                RESERVATIONS_PER_TENANT, count("SELECT COUNT(*) FROM reservations WHERE tenant_id = ?", LOGISTICS_ID));
 
         // Plaques propres à chaque tenant, donc distinctes entre tenants
         assertEquals(sorted(RENT_PLATES), plates(RENT_ID));
@@ -135,28 +149,49 @@ public class DevDataSeederTest {
 
         // Un véhicule en maintenance par tenant
         assertEquals(1, count("SELECT COUNT(*) FROM vehicles WHERE tenant_id = ? AND status = 'MAINTENANCE'", RENT_ID));
-        assertEquals(1, count("SELECT COUNT(*) FROM vehicles WHERE tenant_id = ? AND status = 'MAINTENANCE'", LOGISTICS_ID));
+        assertEquals(
+                1, count("SELECT COUNT(*) FROM vehicles WHERE tenant_id = ? AND status = 'MAINTENANCE'", LOGISTICS_ID));
 
         // Véhicule, conducteur et agent de chaque réservation appartiennent au tenant de la réservation
-        assertEquals(0, count(
-            "SELECT COUNT(*) FROM reservations r "
-                + "JOIN vehicles v ON v.id = r.vehicle_id "
-                + "JOIN users d ON d.id = r.driver_id "
-                + "LEFT JOIN users a ON a.id = r.agent_id "
-                + "WHERE r.tenant_id <> v.tenant_id OR r.tenant_id <> d.tenant_id "
-                + "OR (a.id IS NOT NULL AND r.tenant_id <> a.tenant_id)"));
+        assertEquals(
+                0,
+                count("SELECT COUNT(*) FROM reservations r "
+                        + "JOIN vehicles v ON v.id = r.vehicle_id "
+                        + "JOIN users d ON d.id = r.driver_id "
+                        + "LEFT JOIN users a ON a.id = r.agent_id "
+                        + "WHERE r.tenant_id <> v.tenant_id OR r.tenant_id <> d.tenant_id "
+                        + "OR (a.id IS NOT NULL AND r.tenant_id <> a.tenant_id)"));
 
         // Les quatre statuts utiles existent dans chaque tenant
         for (UUID tenantId : List.of(RENT_ID, LOGISTICS_ID)) {
-            assertEquals(1, count("SELECT COUNT(*) FROM reservations WHERE tenant_id = ? "
-                + "AND cancelled_at IS NOT NULL", tenantId), "annulée");
-            assertEquals(1, count("SELECT COUNT(*) FROM reservations WHERE tenant_id = ? "
-                + "AND cancelled_at IS NULL AND returned_at IS NOT NULL", tenantId), "terminée");
-            assertEquals(1, count("SELECT COUNT(*) FROM reservations WHERE tenant_id = ? "
-                + "AND cancelled_at IS NULL AND returned_at IS NULL AND handed_over_at IS NOT NULL", tenantId), "en cours");
-            assertEquals(1, count("SELECT COUNT(*) FROM reservations WHERE tenant_id = ? "
-                + "AND cancelled_at IS NULL AND returned_at IS NULL AND handed_over_at IS NULL "
-                + "AND start_date > NOW()", tenantId), "à venir");
+            assertEquals(
+                    1,
+                    count(
+                            "SELECT COUNT(*) FROM reservations WHERE tenant_id = ? " + "AND cancelled_at IS NOT NULL",
+                            tenantId),
+                    "annulée");
+            assertEquals(
+                    1,
+                    count(
+                            "SELECT COUNT(*) FROM reservations WHERE tenant_id = ? "
+                                    + "AND cancelled_at IS NULL AND returned_at IS NOT NULL",
+                            tenantId),
+                    "terminée");
+            assertEquals(
+                    1,
+                    count(
+                            "SELECT COUNT(*) FROM reservations WHERE tenant_id = ? "
+                                    + "AND cancelled_at IS NULL AND returned_at IS NULL AND handed_over_at IS NOT NULL",
+                            tenantId),
+                    "en cours");
+            assertEquals(
+                    1,
+                    count(
+                            "SELECT COUNT(*) FROM reservations WHERE tenant_id = ? "
+                                    + "AND cancelled_at IS NULL AND returned_at IS NULL AND handed_over_at IS NULL "
+                                    + "AND start_date > NOW()",
+                            tenantId),
+                    "à venir");
         }
     }
 
@@ -194,7 +229,7 @@ public class DevDataSeederTest {
     @Test
     public void existingNonSeedUserIsLeftUntouched() throws Exception {
         User existing = new TestUsers(userRepository, jdbc, passwordEncoder)
-            .create("existing.admin@parkyn.app", "Existing-Pwd-123", User.Role.ADMIN);
+                .create("existing.admin@parkyn.app", "Existing-Pwd-123", User.Role.ADMIN);
         Map<String, Object> before = userRow(existing.getId());
 
         seeder.run();
@@ -222,29 +257,35 @@ public class DevDataSeederTest {
 
     private static List<String> seedEmails() {
         return List.of(
-            "admin@" + RENT_DOMAIN, "agent@" + RENT_DOMAIN, "driver@" + RENT_DOMAIN,
-            "admin@" + LOGISTICS_DOMAIN, "agent@" + LOGISTICS_DOMAIN, "driver@" + LOGISTICS_DOMAIN);
+                "admin@" + RENT_DOMAIN,
+                "agent@" + RENT_DOMAIN,
+                "driver@" + RENT_DOMAIN,
+                "admin@" + LOGISTICS_DOMAIN,
+                "agent@" + LOGISTICS_DOMAIN,
+                "driver@" + LOGISTICS_DOMAIN);
     }
 
     private org.springframework.test.web.servlet.ResultActions login(String email, String password) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new LoginRequest(email, password)))
-            .accept(MediaType.APPLICATION_JSON));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest(email, password)))
+                .accept(MediaType.APPLICATION_JSON));
     }
 
     private void assertAdminSeesOnly(String adminEmail, List<String> expectedPlates) throws Exception {
         String body = login(adminEmail, PASSWORD)
-            .andExpect(status().isOk())
-            .andReturn().getResponse().getContentAsString();
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         String token = objectMapper.readValue(body, LoginResponse.class).accessToken();
 
         mockMvc.perform(get("/api/v1/vehicles")
-                .header("Authorization", "Bearer " + token)
-                .accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.page.totalElements").value(expectedPlates.size()))
-            .andExpect(jsonPath("$.content[*].plateNumber", containsInAnyOrder(expectedPlates.toArray())));
+                        .header("Authorization", "Bearer " + token)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(expectedPlates.size()))
+                .andExpect(jsonPath("$.content[*].plateNumber", containsInAnyOrder(expectedPlates.toArray())));
     }
 
     private void assertSystemRolesAndRolesManage(UUID tenantId, String domain) {
@@ -253,23 +294,28 @@ public class DevDataSeederTest {
         assertEquals(List.of("DRIVER"), systemRolesOf("driver@" + domain, tenantId));
 
         // L'ADMIN du tenant, actif, détient roles:manage par son rôle système
-        assertEquals(1, count(
-            "SELECT COUNT(*) FROM users u "
-                + "JOIN user_roles ur ON ur.user_id = u.id "
-                + "JOIN role_permissions rp ON rp.role_id = ur.role_id "
-                + "JOIN permissions p ON p.id = rp.permission_id "
-                + "WHERE u.email = ? AND u.tenant_id = ? AND u.status = 'ACTIVE' AND p.code = 'roles:manage'",
-            "admin@" + domain, tenantId));
+        assertEquals(
+                1,
+                count(
+                        "SELECT COUNT(*) FROM users u "
+                                + "JOIN user_roles ur ON ur.user_id = u.id "
+                                + "JOIN role_permissions rp ON rp.role_id = ur.role_id "
+                                + "JOIN permissions p ON p.id = rp.permission_id "
+                                + "WHERE u.email = ? AND u.tenant_id = ? AND u.status = 'ACTIVE' AND p.code = 'roles:manage'",
+                        "admin@" + domain,
+                        tenantId));
     }
 
     // Rôles système (tenant_id NULL) du compte, à l'exclusion de tout autre rôle
     private List<String> systemRolesOf(String email, UUID tenantId) {
         return jdbc.queryForList(
-            "SELECT r.name FROM users u "
-                + "JOIN user_roles ur ON ur.user_id = u.id "
-                + "JOIN roles r ON r.id = ur.role_id "
-                + "WHERE u.email = ? AND u.tenant_id = ? AND r.tenant_id IS NULL",
-            String.class, email, tenantId);
+                "SELECT r.name FROM users u "
+                        + "JOIN user_roles ur ON ur.user_id = u.id "
+                        + "JOIN roles r ON r.id = ur.role_id "
+                        + "WHERE u.email = ? AND u.tenant_id = ? AND r.tenant_id IS NULL",
+                String.class,
+                email,
+                tenantId);
     }
 
     private String tenantName(UUID tenantId) {
@@ -279,7 +325,7 @@ public class DevDataSeederTest {
 
     private List<String> plates(UUID tenantId) {
         return jdbc.queryForList(
-            "SELECT plate_number FROM vehicles WHERE tenant_id = ? ORDER BY plate_number", String.class, tenantId);
+                "SELECT plate_number FROM vehicles WHERE tenant_id = ? ORDER BY plate_number", String.class, tenantId);
     }
 
     private static List<String> sorted(List<String> values) {
@@ -288,19 +334,19 @@ public class DevDataSeederTest {
 
     private Map<String, Object> userRow(UUID userId) {
         return jdbc.queryForMap(
-            "SELECT id, tenant_id, email, first_name, last_name, hashed_pwd, status, is_active FROM users WHERE id = ?",
-            userId);
+                "SELECT id, tenant_id, email, first_name, last_name, hashed_pwd, status, is_active FROM users WHERE id = ?",
+                userId);
     }
 
     // Identifiants et hash de toutes les lignes seed : deux instantanés égaux = rien recréé ni écrasé
     private List<String> snapshot() {
         return jdbc.queryForList(
-            "SELECT 'u:' || id || ':' || hashed_pwd FROM users "
-                + "UNION ALL SELECT 'v:' || id || ':' || status FROM vehicles "
-                + "UNION ALL SELECT 'r:' || id || ':' || start_date FROM reservations "
-                + "UNION ALL SELECT 'ur:' || user_id || ':' || role_id FROM user_roles "
-                + "ORDER BY 1",
-            String.class);
+                "SELECT 'u:' || id || ':' || hashed_pwd FROM users "
+                        + "UNION ALL SELECT 'v:' || id || ':' || status FROM vehicles "
+                        + "UNION ALL SELECT 'r:' || id || ':' || start_date FROM reservations "
+                        + "UNION ALL SELECT 'ur:' || user_id || ':' || role_id FROM user_roles "
+                        + "ORDER BY 1",
+                String.class);
     }
 
     private int count(String sql, Object... args) {

@@ -1,14 +1,12 @@
 package app.parkyn.security.authorization;
 
+import app.parkyn.model.Reservation;
+import app.parkyn.model.User;
+import app.parkyn.service.PermissionService;
 import java.util.Set;
-
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
-
-import app.parkyn.model.User;
-import app.parkyn.model.Reservation;
-import app.parkyn.service.PermissionService;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Portée des réservations (ADR-0002) : sur quelles réservations un utilisateur peut faire une action.
@@ -21,7 +19,9 @@ import lombok.RequiredArgsConstructor;
 public class ReservationScope {
 
     public enum Action {
-        READ("read"), UPDATE("update"), CANCEL("cancel");
+        READ("read"),
+        UPDATE("update"),
+        CANCEL("cancel");
 
         private final String code;
 

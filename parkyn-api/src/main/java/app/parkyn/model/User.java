@@ -1,17 +1,5 @@
 package app.parkyn.model;
 
-import java.time.OffsetDateTime;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.Locale;
-import java.util.Set;
-import java.util.UUID;
-
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.TenantId;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -24,8 +12,18 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
+import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.TenantId;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 
 @Getter
 @Setter
@@ -63,11 +61,18 @@ public class User implements UserDetails {
     private boolean active = true;
 
     @CreationTimestamp
-    @Column(name = "created_at", updatable = false, nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE DEFAULT NOW()")
+    @Column(
+            name = "created_at",
+            updatable = false,
+            nullable = false,
+            columnDefinition = "TIMESTAMP WITH TIME ZONE DEFAULT NOW()")
     private OffsetDateTime createdAt;
 
     @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "role_id"))
+    @JoinTable(
+            name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id"))
     private Set<app.parkyn.model.Role> roles = new HashSet<>();
 
     /**
@@ -75,12 +80,12 @@ public class User implements UserDetails {
      * mises en cache par PermissionService ; celles de l'entité ne sont donc pas utilisées.
      */
     @Override
-    public Collection<? extends GrantedAuthority> getAuthorities(){
+    public Collection<? extends GrantedAuthority> getAuthorities() {
         return Set.of();
     }
 
     @Override
-    public String getPassword() { 
+    public String getPassword() {
         return hashedPwd;
     }
 
@@ -90,7 +95,9 @@ public class User implements UserDetails {
     }
 
     @Override
-    public boolean isEnabled() { return status == Status.ACTIVE; }
+    public boolean isEnabled() {
+        return status == Status.ACTIVE;
+    }
 
     public void setStatus(Status s) {
         this.status = s;
@@ -101,9 +108,17 @@ public class User implements UserDetails {
         setStatus(b ? Status.ACTIVE : Status.DISABLED);
     }
 
-    public enum Role { ADMIN, AGENT, DRIVER }
+    public enum Role {
+        ADMIN,
+        AGENT,
+        DRIVER
+    }
 
-    public enum Status { PENDING_EMAIL_VERIFICATION, ACTIVE, DISABLED }
+    public enum Status {
+        PENDING_EMAIL_VERIFICATION,
+        ACTIVE,
+        DISABLED
+    }
 
     public void setEmail(String email) {
         this.email = normalizeEmail(email);
@@ -115,9 +130,9 @@ public class User implements UserDetails {
 
     public Role getRole() {
         return roles.stream()
-            .filter(r -> r.getTenantId() == null)
-            .map(r -> Role.valueOf(r.getName()))
-            .findFirst()
-            .orElse(null);
+                .filter(r -> r.getTenantId() == null)
+                .map(r -> Role.valueOf(r.getName()))
+                .findFirst()
+                .orElse(null);
     }
 }

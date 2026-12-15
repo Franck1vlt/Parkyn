@@ -14,8 +14,7 @@ public final class SessionTokens {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int TOKEN_BYTES = 32;
 
-    private SessionTokens() {
-    }
+    private SessionTokens() {}
 
     // 43 caractères base64url, sans padding : sûrs dans un cookie
     public static String generate() {

@@ -1,8 +1,8 @@
 package app.parkyn.security.authorization;
 
 /**
- * L'interface AccessDecision représente le résultat d'une décision d'accès dans le système de sécurité. 
- * Elle peut être implémentée par différentes classes pour représenter différents types de décisions, 
+ * L'interface AccessDecision représente le résultat d'une décision d'accès dans le système de sécurité.
+ * Elle peut être implémentée par différentes classes pour représenter différents types de décisions,
  * telles que l'accès accordé, l'accès refusé avec une raison spécifique, ou l'élément recherché non trouvé.
  */
 public sealed interface AccessDecision {
@@ -21,5 +21,4 @@ public sealed interface AccessDecision {
     }
 
     record NotFound() implements AccessDecision {}
-
 }

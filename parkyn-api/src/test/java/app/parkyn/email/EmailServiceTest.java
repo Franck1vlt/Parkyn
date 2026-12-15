@@ -6,21 +6,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.parkyn.IntegrationTest;
+import com.icegreen.greenmail.junit5.GreenMailExtension;
+import com.icegreen.greenmail.util.ServerSetupTest;
+import jakarta.mail.Multipart;
+import jakarta.mail.Part;
+import jakarta.mail.internet.MimeMessage;
 import java.util.Map;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-
-import com.icegreen.greenmail.junit5.GreenMailExtension;
-import com.icegreen.greenmail.util.ServerSetupTest;
 import org.thymeleaf.exceptions.TemplateInputException;
-
-import app.parkyn.IntegrationTest;
-import jakarta.mail.Multipart;
-import jakarta.mail.Part;
-import jakarta.mail.internet.MimeMessage;
 
 @IntegrationTest
 public class EmailServiceTest {
@@ -85,8 +82,7 @@ public class EmailServiceTest {
     // Une variable saisie par l'utilisateur ne peut pas injecter de HTML
     @Test
     public void htmlEscapesVariables() throws Exception {
-        emailService.send(RECIPIENT, "Sujet", TEMPLATE_NAME,
-            Map.of("name", "<script>alert(1)</script>", "link", LINK));
+        emailService.send(RECIPIENT, "Sujet", TEMPLATE_NAME, Map.of("name", "<script>alert(1)</script>", "link", LINK));
 
         String html = partOf(singleMessage(), "text/html");
 
@@ -118,7 +114,8 @@ public class EmailServiceTest {
         // contre un oubli (vérifié par mutation)
         assertTrue(message.getHeader("Subject")[0].startsWith("=?UTF-8?"), message.getHeader("Subject")[0]);
         assertTrue(findPart(message, "text/html").getContentType().toUpperCase().contains("CHARSET=UTF-8"));
-        assertTrue(findPart(message, "text/plain").getContentType().toUpperCase().contains("CHARSET=UTF-8"));
+        assertTrue(
+                findPart(message, "text/plain").getContentType().toUpperCase().contains("CHARSET=UTF-8"));
     }
 
     // Le paramètre template choisit bien les fichiers rendus
@@ -134,12 +131,11 @@ public class EmailServiceTest {
     // Un template introuvable lève une exception avant tout envoi
     @Test
     public void missingTemplateSendsNothing() {
-        assertThrows(TemplateInputException.class,
-            () -> emailService.send(RECIPIENT, "Sujet", "missing", EMAIL_CONTEXT));
+        assertThrows(
+                TemplateInputException.class, () -> emailService.send(RECIPIENT, "Sujet", "missing", EMAIL_CONTEXT));
 
         assertEquals(0, greenMail.getReceivedMessages().length);
     }
-
 
     // --- Aides ---
 
@@ -173,5 +169,4 @@ public class EmailServiceTest {
         }
         return null;
     }
-
 }

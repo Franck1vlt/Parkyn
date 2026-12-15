@@ -1,20 +1,18 @@
 package app.parkyn.security;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
 import java.util.regex.Pattern;
-
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Identifiant de requête (X-Request-Id) : repris de nginx s'il est sûr, sinon généré. Placé avant Spring Security
@@ -48,7 +46,11 @@ public class RequestIdFilter extends OncePerRequestFilter {
             }
         } catch (ServletException | IOException | RuntimeException e) {
             // Exception non gérée (500) : seulement la classe, un message peut contenir des données (email, SQL)
-            log.error("{} {} -> 500 ({})", request.getMethod(), request.getRequestURI(), e.getClass().getName());
+            log.error(
+                    "{} {} -> 500 ({})",
+                    request.getMethod(),
+                    request.getRequestURI(),
+                    e.getClass().getName());
             throw e;
         } finally {
             // Le MDC est lié au thread, réutilisé pour la requête suivante : toujours le vider
@@ -60,6 +62,8 @@ public class RequestIdFilter extends OncePerRequestFilter {
 
     private static String requestId(HttpServletRequest request) {
         String received = request.getHeader(HEADER);
-        return received != null && SAFE_ID.matcher(received).matches() ? received : UUID.randomUUID().toString();
+        return received != null && SAFE_ID.matcher(received).matches()
+                ? received
+                : UUID.randomUUID().toString();
     }
 }

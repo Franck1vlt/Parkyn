@@ -233,6 +233,17 @@
 					<argLine>-Xmx512m -XX:TieredStopAtLevel=1</argLine>
 				</configuration>
 			</plugin>
+			<plugin>
+				<groupId>com.diffplug.spotless</groupId>
+				<artifactId>spotless-maven-plugin</artifactId>
+				<version>3.12.0</version>
+				<configuration>
+					<java>
+					<palantirJavaFormat/>
+					<removeUnusedImports/>
+					</java>
+				</configuration>
+			</plugin>
 		</plugins>
 	</build>
 

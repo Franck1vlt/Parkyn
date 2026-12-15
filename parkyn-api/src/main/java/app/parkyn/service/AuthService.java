@@ -1,21 +1,5 @@
 package app.parkyn.service;
 
-import java.time.Duration;
-import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
 import app.parkyn.dto.LoginRequest;
 import app.parkyn.dto.LoginResponse;
 import app.parkyn.dto.MeResponse;
@@ -32,7 +16,21 @@ import app.parkyn.security.RateLimiter;
 import app.parkyn.security.SessionTokens;
 import app.parkyn.tenant.Tenants;
 import jakarta.annotation.PostConstruct;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -71,9 +69,9 @@ public class AuthService {
     @Transactional
     public AuthTokens login(LoginRequest request, ClientInfo client) {
         authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(request.email(), request.password())
-        );
-        User user = userRepository.findByEmail(User.normalizeEmail(request.email())).orElseThrow();
+                new UsernamePasswordAuthenticationToken(request.email(), request.password()));
+        User user =
+                userRepository.findByEmail(User.normalizeEmail(request.email())).orElseThrow();
 
         // Verrou sur l'utilisateur : deux logins simultanés comptent et évincent l'un après l'autre
         userRepository.findByIdForUpdate(user.getId()).orElseThrow();
@@ -101,7 +99,8 @@ public class AuthService {
     void validateMaxActivePerUser() {
         if (maxActivePerUser < 1) {
             throw new IllegalStateException(
-                "parkyn.session.max-active-per-user doit être supérieur ou égal à 1 (valeur : " + maxActivePerUser + ")");
+                    "parkyn.session.max-active-per-user doit être supérieur ou égal à 1 (valeur : " + maxActivePerUser
+                            + ")");
         }
     }
 
@@ -112,8 +111,9 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, SESSION_EXPIRED);
         }
 
-        UserSession stored = userSessionRepository.findByRefreshTokenHash(SessionTokens.hash(refreshToken))
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, SESSION_EXPIRED));
+        UserSession stored = userSessionRepository
+                .findByRefreshTokenHash(SessionTokens.hash(refreshToken))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, SESSION_EXPIRED));
 
         // Token déjà consommé. Juste après la rotation : course légitime (deux onglets), refus simple.
         // Au-delà de la grâce : token probablement volé, toute la famille est révoquée (voleur et utilisateur)
@@ -179,8 +179,10 @@ public class AuthService {
             }
 
             eventPublisher.publishEvent(new EmailRequest(
-                existing.getEmail(), "Votre compte Parkyn", "account-exists",
-                Map.of("name", existing.getFirstName(), "link", frontendUrl + "/login")));
+                    existing.getEmail(),
+                    "Votre compte Parkyn",
+                    "account-exists",
+                    Map.of("name", existing.getFirstName(), "link", frontendUrl + "/login")));
             return;
         }
 
@@ -198,16 +200,17 @@ public class AuthService {
         sendVerificationEmail(user);
     }
 
-    @Transactional 
+    @Transactional
     public void resendVerification(String email) {
         String normalizedEmail = User.normalizeEmail(email);
         if (!userRepository.existsByEmailInAnyTenant(normalizedEmail)) {
             return;
         }
 
-        userRepository.findByEmail(normalizedEmail)
-            .filter(user -> user.getStatus() == User.Status.PENDING_EMAIL_VERIFICATION)
-            .ifPresent(this::sendVerificationEmail);
+        userRepository
+                .findByEmail(normalizedEmail)
+                .filter(user -> user.getStatus() == User.Status.PENDING_EMAIL_VERIFICATION)
+                .ifPresent(this::sendVerificationEmail);
     }
 
     private void sendVerificationEmail(User user) {
@@ -217,8 +220,10 @@ public class AuthService {
 
         String token = verificationTokenService.issue(user);
         eventPublisher.publishEvent(new EmailRequest(
-            user.getEmail(), "Vérifiez votre adresse email", "verify-email",
-            Map.of("name", user.getFirstName(), "link", frontendUrl + "/verify-email?token=" + token)));
+                user.getEmail(),
+                "Vérifiez votre adresse email",
+                "verify-email",
+                Map.of("name", user.getFirstName(), "link", frontendUrl + "/verify-email?token=" + token)));
     }
 
     public MeResponse me(User user) {
@@ -232,5 +237,4 @@ public class AuthService {
     private static String truncate(String value, int maxLength) {
         return value == null || value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
-
 }

@@ -1,9 +1,8 @@
 package app.parkyn;
 
+import app.parkyn.security.RateLimiter;
 import org.springframework.test.context.TestContext;
 import org.springframework.test.context.TestExecutionListener;
-
-import app.parkyn.security.RateLimiter;
 
 /**
  * Vide les seaux de limitation de débit avant chaque test, comme cleanup.sql vide la base :

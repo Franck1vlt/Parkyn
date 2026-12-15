@@ -1,7 +1,6 @@
 package app.parkyn.security;
 
 import java.time.Duration;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
@@ -37,8 +36,8 @@ public class RefreshTokenCookie {
                 .httpOnly(true)
                 .secure(true)
                 .sameSite("Strict")
-                // /api/v1/auth et pas seulement /refresh : le logout et la liste des sessions identifient l'appareil courant (C4)
+                // /api/v1/auth et pas seulement /refresh : le logout et la liste des sessions identifient l'appareil
+                // courant (C4)
                 .path("/api/v1/auth");
     }
 }
-

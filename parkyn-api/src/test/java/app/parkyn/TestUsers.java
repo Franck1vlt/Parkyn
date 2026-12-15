@@ -1,13 +1,11 @@
 package app.parkyn;
 
-import java.util.UUID;
-
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
-
 import app.parkyn.model.User;
 import app.parkyn.repository.UserRepository;
 import app.parkyn.tenant.Tenants;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
  * Crée des utilisateurs de test : le compte, son rôle système (ligne user_roles) et son tenant.
@@ -24,7 +22,8 @@ public class TestUsers {
         this(userRepository, jdbc, passwordEncoder, Tenants.DEFAULT_ID);
     }
 
-    private TestUsers(UserRepository userRepository, JdbcTemplate jdbc, PasswordEncoder passwordEncoder, UUID tenantId) {
+    private TestUsers(
+            UserRepository userRepository, JdbcTemplate jdbc, PasswordEncoder passwordEncoder, UUID tenantId) {
         this.userRepository = userRepository;
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
@@ -63,9 +62,10 @@ public class TestUsers {
         userRepository.saveAndFlush(user);
 
         jdbc.update(
-            "INSERT INTO user_roles (user_id, role_id) "
-                + "SELECT ?, id FROM roles WHERE name = ? AND tenant_id IS NULL",
-            user.getId(), role.name());
+                "INSERT INTO user_roles (user_id, role_id) "
+                        + "SELECT ?, id FROM roles WHERE name = ? AND tenant_id IS NULL",
+                user.getId(),
+                role.name());
         return user;
     }
 }

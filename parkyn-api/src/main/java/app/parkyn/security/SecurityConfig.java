@@ -1,10 +1,13 @@
 package app.parkyn.security;
 
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AccountExpiredException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.CredentialsExpiredException;
@@ -29,10 +32,6 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import java.util.List;
-import java.util.Map;
-
-import lombok.RequiredArgsConstructor;
 
 @Configuration
 @EnableWebSecurity
@@ -41,26 +40,32 @@ import lombok.RequiredArgsConstructor;
 public class SecurityConfig {
 
     private final RateLimitFilter rateLimitFilter;
-    static final String[] PUBLIC_AUTH_PATHS = {"/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/register", "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification"};
+    static final String[] PUBLIC_AUTH_PATHS = {
+        "/api/v1/auth/login",
+        "/api/v1/auth/refresh",
+        "/api/v1/auth/register",
+        "/api/v1/auth/verify-email",
+        "/api/v1/auth/resend-verification"
+    };
     private final JwtAuthFilter jwtAuthFilter;
 
     @Value("${CORS_ALLOWED_ORIGINS:http://localhost:4200}")
     private String corsAllowedOrigins;
-    
+
     @Bean
     public PasswordEncoder passwordEncoder(
-        @Value("${parkyn.security.argon2.memory-kib}") int memoryKib,
-        @Value("${parkyn.security.argon2.iterations}") int iterations,
-        @Value("${parkyn.security.argon2.parallelism}") int parallelism
-    ) {
+            @Value("${parkyn.security.argon2.memory-kib}") int memoryKib,
+            @Value("${parkyn.security.argon2.iterations}") int iterations,
+            @Value("${parkyn.security.argon2.parallelism}") int parallelism) {
         // Sel de 16 octets, hash de 32 octets
         Argon2PasswordEncoder argon2 = new Argon2PasswordEncoder(16, 32, parallelism, memoryKib, iterations);
         BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder();
 
-        DelegatingPasswordEncoder encoder = new DelegatingPasswordEncoder("argon2", Map.of(
-            "argon2", argon2,
-            "bcrypt", bcrypt
-        ));
+        DelegatingPasswordEncoder encoder = new DelegatingPasswordEncoder(
+                "argon2",
+                Map.of(
+                        "argon2", argon2,
+                        "bcrypt", bcrypt));
         // Hash sans préfixe = ancien hash BCrypt
         encoder.setDefaultPasswordEncoderForMatches(bcrypt);
         return encoder;
@@ -68,8 +73,7 @@ public class SecurityConfig {
 
     @Bean
     public DaoAuthenticationProvider daoAuthenticationProvider(
-        UserDetailsServiceImpl userDetailsService, PasswordEncoder passwordEncoder
-    ) {
+            UserDetailsServiceImpl userDetailsService, PasswordEncoder passwordEncoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
         // Sans ceci, le re-hachage des anciens hash BCrypt disparaît sans erreur
@@ -102,29 +106,29 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http
-            .csrf(csrf -> csrf
-                .spa()
-                .csrfTokenRepository(csrfTokenRepository())
-                .requireCsrfProtectionMatcher(
-                    PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/v1/auth/refresh"))
-            )
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .sessionManagement(session ->
-                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS).permitAll()
-                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                .requestMatchers("/api/v1/**").authenticated()
-                .requestMatchers("/error").permitAll()
-                .anyRequest().denyAll())
-            // Anonyme refusé : 401 (et non 403) ; un utilisateur connecté sans la permission reste en 403.
-            // Le refus CSRF reste un 403 (AccessDeniedHandler)
-            .exceptionHandling(exceptions -> exceptions
-                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(rateLimitFilter, JwtAuthFilter.class)
-            .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class);
+        http.csrf(csrf -> csrf.spa()
+                        .csrfTokenRepository(csrfTokenRepository())
+                        .requireCsrfProtectionMatcher(
+                                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/v1/auth/refresh")))
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS)
+                        .permitAll()
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
+                        .permitAll()
+                        .requestMatchers("/api/v1/**")
+                        .authenticated()
+                        .requestMatchers("/error")
+                        .permitAll()
+                        .anyRequest()
+                        .denyAll())
+                // Anonyme refusé : 401 (et non 403) ; un utilisateur connecté sans la permission reste en 403.
+                // Le refus CSRF reste un 403 (AccessDeniedHandler)
+                .exceptionHandling(exceptions ->
+                        exceptions.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(rateLimitFilter, JwtAuthFilter.class)
+                .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class);
 
         return http.build();
     }

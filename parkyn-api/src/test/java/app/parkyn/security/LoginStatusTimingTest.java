@@ -6,8 +6,12 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mockingDetails;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import app.parkyn.IntegrationTest;
+import app.parkyn.TestUsers;
+import app.parkyn.dto.LoginRequest;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
 import java.nio.charset.StandardCharsets;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -20,12 +24,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-
-import app.parkyn.IntegrationTest;
-import app.parkyn.TestUsers;
-import app.parkyn.dto.LoginRequest;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -42,11 +40,20 @@ class LoginStatusTimingTest {
     // IP propre à ce test, pour ne pas partager de seau de débit avec les autres
     private static final String CLIENT_IP = "127.0.0.30";
 
-    @Autowired MockMvc mockMvc;
-    @Autowired ObjectMapper objectMapper;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbcTemplate;
-    @MockitoSpyBean PasswordEncoder passwordEncoder;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @MockitoSpyBean
+    PasswordEncoder passwordEncoder;
 
     private TestUsers testUsers;
 
@@ -69,7 +76,9 @@ class LoginStatusTimingTest {
                 testUsers.create(TARGET_EMAIL, PASSWORD, User.Role.DRIVER);
                 pending(TARGET_EMAIL);
             }
-            default -> { /* email inconnu : aucun compte créé */ }
+            default -> {
+                /* email inconnu : aucun compte créé */
+            }
         }
 
         // Référence : mauvais mot de passe sur un compte actif
@@ -82,10 +91,13 @@ class LoginStatusTimingTest {
         int candidateChecks = matchesCalls();
 
         assertTrue(referenceChecks >= 1, "La référence doit vérifier le mot de passe au moins une fois");
-        assertEquals(referenceChecks, candidateChecks,
-            "Cas '" + kind + "' : nombre d'appels à matches différent de la référence");
+        assertEquals(
+                referenceChecks,
+                candidateChecks,
+                "Cas '" + kind + "' : nombre d'appels à matches différent de la référence");
         assertEquals(401, reference.getResponse().getStatus());
-        assertEquals(reference.getResponse().getStatus(), candidate.getResponse().getStatus());
+        assertEquals(
+                reference.getResponse().getStatus(), candidate.getResponse().getStatus());
         assertEquals(body(reference), body(candidate));
     }
 
@@ -106,24 +118,29 @@ class LoginStatusTimingTest {
         assertEquals(401, result.getResponse().getStatus());
         assertEquals("Email ou mot de passe incorrect", body(result));
         // Lu directement en base : c'est la valeur réellement stockée qui compte
-        assertEquals(legacyHash, jdbcTemplate.queryForObject(
-            "SELECT hashed_pwd FROM users WHERE email = ?", String.class, TARGET_EMAIL));
+        assertEquals(
+                legacyHash,
+                jdbcTemplate.queryForObject(
+                        "SELECT hashed_pwd FROM users WHERE email = ?", String.class, TARGET_EMAIL));
     }
 
     // --- Aides ---
 
     private MvcResult login(String email, String password) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
-                .with(r -> {r.setRemoteAddr(CLIENT_IP); return r;})
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
-            .andReturn();
+                        .with(r -> {
+                            r.setRemoteAddr(CLIENT_IP);
+                            return r;
+                        })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
+                .andReturn();
     }
 
     private int matchesCalls() {
         return (int) mockingDetails(passwordEncoder).getInvocations().stream()
-            .filter(invocation -> invocation.getMethod().getName().equals("matches"))
-            .count();
+                .filter(invocation -> invocation.getMethod().getName().equals("matches"))
+                .count();
     }
 
     private String body(MvcResult result) throws Exception {
@@ -131,12 +148,11 @@ class LoginStatusTimingTest {
     }
 
     private void disable(String email) {
-        jdbcTemplate.update(
-            "UPDATE users SET status = 'DISABLED', is_active = false WHERE email = ?", email);
+        jdbcTemplate.update("UPDATE users SET status = 'DISABLED', is_active = false WHERE email = ?", email);
     }
 
     private void pending(String email) {
         jdbcTemplate.update(
-            "UPDATE users SET status = 'PENDING_EMAIL_VERIFICATION', is_active = false WHERE email = ?", email);
+                "UPDATE users SET status = 'PENDING_EMAIL_VERIFICATION', is_active = false WHERE email = ?", email);
     }
 }

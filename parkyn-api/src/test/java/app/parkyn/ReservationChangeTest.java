@@ -11,6 +11,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
+import app.parkyn.service.NotificationService;
+import app.parkyn.tenant.Tenants;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -24,7 +29,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,12 +43,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.security.JwtService;
-import app.parkyn.service.NotificationService;
-import app.parkyn.tenant.Tenants;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -61,19 +59,34 @@ import tools.jackson.databind.ObjectMapper;
 class ReservationChangeTest {
 
     private static final String SLOT_TAKEN =
-        "Véhicule déjà réservé sur ce créneau : choisissez un autre véhicule ou une autre plage horaire";
+            "Véhicule déjà réservé sur ce créneau : choisissez un autre véhicule ou une autre plage horaire";
     private static final OffsetDateTime NOW = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
     private static final OffsetDateTime DAY2 = NOW.plusDays(2).truncatedTo(ChronoUnit.DAYS);
     private static final int MILEAGE = 50000;
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
-    @Autowired NotificationService notificationService;
-    @Autowired ObjectMapper objectMapper;
-    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
+
+    @Autowired
+    NotificationService notificationService;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     private User driverA;
     private User driverB;
@@ -107,25 +120,34 @@ class ReservationChangeTest {
 
     @Test
     void driverUpdatesOwnReservationBeforeStart() throws Exception {
-        update(driverA, upcomingA, Map.of(
-                "startDate", DAY2.plusHours(8).toString(),
-                "endDate", DAY2.plusHours(9).toString(),
-                "notesBefore", "Siège bébé"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("UPCOMING"))
-            .andExpect(jsonPath("$.notesBefore").value("Siège bébé"));
+        update(
+                        driverA,
+                        upcomingA,
+                        Map.of(
+                                "startDate", DAY2.plusHours(8).toString(),
+                                "endDate", DAY2.plusHours(9).toString(),
+                                "notesBefore", "Siège bébé"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UPCOMING"))
+                .andExpect(jsonPath("$.notesBefore").value("Siège bébé"));
 
-        assertEquals(DAY2.plusHours(8).toInstant(), column(upcomingA, "start_date", OffsetDateTime.class).toInstant());
-        assertEquals(DAY2.plusHours(9).toInstant(), column(upcomingA, "end_date", OffsetDateTime.class).toInstant());
+        assertEquals(
+                DAY2.plusHours(8).toInstant(),
+                column(upcomingA, "start_date", OffsetDateTime.class).toInstant());
+        assertEquals(
+                DAY2.plusHours(9).toInstant(),
+                column(upcomingA, "end_date", OffsetDateTime.class).toInstant());
         assertEquals(driverA.getId(), column(upcomingA, "updated_by", UUID.class));
     }
 
     @Test
     void driverCannotUpdateAfterStart() throws Exception {
         update(driverA, startedA, Map.of("endDate", NOW.plusHours(3).toString()))
-            .andExpect(status().isConflict());
+                .andExpect(status().isConflict());
 
-        assertEquals(NOW.plusHours(2).toInstant(), column(startedA, "end_date", OffsetDateTime.class).toInstant());
+        assertEquals(
+                NOW.plusHours(2).toInstant(),
+                column(startedA, "end_date", OffsetDateTime.class).toInstant());
     }
 
     // Hors portée : même réponse qu'un id inexistant
@@ -142,9 +164,9 @@ class ReservationChangeTest {
     @Test
     void driverCancelsOwnReservationBeforeStart() throws Exception {
         cancel(driverA, upcomingA)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("CANCELLED"))
-            .andExpect(jsonPath("$.cancelledAt").isNotEmpty());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelledAt").isNotEmpty());
 
         assertNotNull(column(upcomingA, "cancelled_at", OffsetDateTime.class));
         assertEquals(driverA.getId(), column(upcomingA, "cancelled_by", UUID.class));
@@ -161,8 +183,7 @@ class ReservationChangeTest {
 
     @Test
     void agentUpdatesADriversReservation() throws Exception {
-        update(agent, upcomingA, Map.of("notesBefore", "Clés à l'accueil"))
-            .andExpect(status().isOk());
+        update(agent, upcomingA, Map.of("notesBefore", "Clés à l'accueil")).andExpect(status().isOk());
 
         assertEquals("Clés à l'accueil", column(upcomingA, "notes_before", String.class));
         assertEquals(agent.getId(), column(upcomingA, "updated_by", UUID.class));
@@ -172,18 +193,22 @@ class ReservationChangeTest {
     @Test
     void agentExtendsAStartedReservation() throws Exception {
         update(agent, startedA, Map.of("endDate", NOW.plusHours(5).toString()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
 
-        assertEquals(NOW.plusHours(5).toInstant(), column(startedA, "end_date", OffsetDateTime.class).toInstant());
+        assertEquals(
+                NOW.plusHours(5).toInstant(),
+                column(startedA, "end_date", OffsetDateTime.class).toInstant());
     }
 
     @Test
     void startOfAStartedReservationCannotMove() throws Exception {
         update(agent, startedA, Map.of("startDate", NOW.plusHours(1).toString()))
-            .andExpect(status().isConflict());
+                .andExpect(status().isConflict());
 
-        assertEquals(NOW.minusHours(1).toInstant(), column(startedA, "start_date", OffsetDateTime.class).toInstant());
+        assertEquals(
+                NOW.minusHours(1).toInstant(),
+                column(startedA, "start_date", OffsetDateTime.class).toInstant());
     }
 
     // Après le début, ce n'est plus une annulation mais un retour
@@ -204,33 +229,39 @@ class ReservationChangeTest {
     // La réservation ne se gêne pas elle-même : garder son créneau, ou le décaler sur lui-même
     @Test
     void reservationDoesNotConflictWithItself() throws Exception {
-        update(driverA, upcomingA, Map.of(
-                "startDate", DAY2.plusHours(11).toString(),
-                "endDate", DAY2.plusHours(13).toString()))
-            .andExpect(status().isOk());
+        update(
+                        driverA,
+                        upcomingA,
+                        Map.of(
+                                "startDate", DAY2.plusHours(11).toString(),
+                                "endDate", DAY2.plusHours(13).toString()))
+                .andExpect(status().isOk());
     }
 
     @Test
     void newSlotOverlappingAnotherReservationIsRefused() throws Exception {
         update(driverA, upcomingA, Map.of("endDate", DAY2.plusHours(15).toString()))
-            .andExpect(status().isConflict())
-            .andExpect(result -> assertEquals(SLOT_TAKEN, result.getResponse().getContentAsString()));
+                .andExpect(status().isConflict())
+                .andExpect(
+                        result -> assertEquals(SLOT_TAKEN, result.getResponse().getContentAsString()));
 
-        assertEquals(DAY2.plusHours(12).toInstant(), column(upcomingA, "end_date", OffsetDateTime.class).toInstant());
+        assertEquals(
+                DAY2.plusHours(12).toInstant(),
+                column(upcomingA, "end_date", OffsetDateTime.class).toInstant());
     }
 
     @Test
     void invalidDatesAreRefused() throws Exception {
         update(driverA, upcomingA, Map.of("endDate", DAY2.plusHours(9).toString()))
-            .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest());
         update(driverA, upcomingA, Map.of("startDate", NOW.minusHours(1).toString()))
-            .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     void endDateInThePastIsRefused() throws Exception {
         update(agent, startedA, Map.of("endDate", NOW.minusMinutes(5).toString()))
-            .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -238,8 +269,9 @@ class ReservationChangeTest {
         insertReservation(driverB, otherCar, NOW.plusHours(3), NOW.plusHours(4));
 
         update(agent, startedA, Map.of("endDate", NOW.plusHours(5).toString()))
-            .andExpect(status().isConflict())
-            .andExpect(result -> assertEquals(SLOT_TAKEN, result.getResponse().getContentAsString()));
+                .andExpect(status().isConflict())
+                .andExpect(
+                        result -> assertEquals(SLOT_TAKEN, result.getResponse().getContentAsString()));
     }
 
     // Mêmes règles qu'à la création : un véhicule en maintenance ne reçoit pas de nouvelles dates
@@ -248,7 +280,7 @@ class ReservationChangeTest {
         jdbc.update("UPDATE vehicles SET status = 'MAINTENANCE' WHERE id = ?", car);
 
         update(driverA, upcomingA, Map.of("endDate", DAY2.plusHours(13).toString()))
-            .andExpect(status().isConflict());
+                .andExpect(status().isConflict());
     }
 
     @Test
@@ -273,22 +305,28 @@ class ReservationChangeTest {
 
         Future<?> cancellation = executor.submit(() -> inTransaction(() -> {
             jdbc.queryForObject("SELECT id FROM reservations WHERE id = ? FOR NO KEY UPDATE", UUID.class, upcomingA);
-            jdbc.update("UPDATE reservations SET cancelled_at = ?, cancelled_by = ? WHERE id = ?",
-                NOW, driverA.getId(), upcomingA);
+            jdbc.update(
+                    "UPDATE reservations SET cancelled_at = ?, cancelled_by = ? WHERE id = ?",
+                    NOW,
+                    driverA.getId(),
+                    upcomingA);
             cancelling.countDown();
             await(releaseCancel);
         }));
         assertTrue(cancelling.await(10, TimeUnit.SECONDS), "L'annulation n'a pas démarré");
 
-        Future<MvcResult> concurrentUpdate = executor.submit(() ->
-            update(agent, upcomingA, Map.of("notesBefore", "Écrite pendant l'annulation")).andReturn());
+        Future<MvcResult> concurrentUpdate =
+                executor.submit(() -> update(agent, upcomingA, Map.of("notesBefore", "Écrite pendant l'annulation"))
+                        .andReturn());
 
-        assertTrue(blockedOnLock("for no key update", concurrentUpdate),
-            "La modification doit attendre le verrou de la réservation");
+        assertTrue(
+                blockedOnLock("for no key update", concurrentUpdate),
+                "La modification doit attendre le verrou de la réservation");
 
         releaseCancel.countDown();
         cancellation.get(10, TimeUnit.SECONDS);
-        assertEquals(409, concurrentUpdate.get(10, TimeUnit.SECONDS).getResponse().getStatus());
+        assertEquals(
+                409, concurrentUpdate.get(10, TimeUnit.SECONDS).getResponse().getStatus());
         assertNotNull(column(upcomingA, "cancelled_at", OffsetDateTime.class), "L'annulation ne doit pas être écrasée");
     }
 
@@ -308,10 +346,10 @@ class ReservationChangeTest {
         cancel(driverA, upcomingA).andExpect(status().isConflict());
         update(agent, upcomingA, Map.of("notesBefore", "Trop tard")).andExpect(status().isConflict());
         mockMvc.perform(post("/api/v1/reservations/" + upcomingA + "/return")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(TestRequests.validReturnVehicleRequest())))
-            .andExpect(status().isConflict());
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(TestRequests.validReturnVehicleRequest())))
+                .andExpect(status().isConflict());
     }
 
     @Test
@@ -331,15 +369,23 @@ class ReservationChangeTest {
 
         cancel(driverA, upcomingA).andExpect(status().isOk());
 
-        assertEquals(List.of("RESERVATION_CANCELLED"), jdbc.queryForList(
-            "SELECT DISTINCT type FROM notifications WHERE reservation_id = ?", String.class, upcomingA));
-        assertEquals(Set.of(admin.getId(), agent.getId()), Set.copyOf(jdbc.queryForList(
-            "SELECT user_id FROM notifications WHERE reservation_id = ?", UUID.class, upcomingA)));
-        assertEquals(2, jdbc.queryForObject(
-            "SELECT COUNT(*) FROM notifications WHERE reservation_id = ?", Integer.class, upcomingA));
-        assertEquals(1, jdbc.queryForObject(
-            "SELECT COUNT(*) FROM notifications WHERE reservation_id = ?", Integer.class, upcomingB),
-            "Les notifications des autres réservations restent");
+        assertEquals(
+                List.of("RESERVATION_CANCELLED"),
+                jdbc.queryForList(
+                        "SELECT DISTINCT type FROM notifications WHERE reservation_id = ?", String.class, upcomingA));
+        assertEquals(
+                Set.of(admin.getId(), agent.getId()),
+                Set.copyOf(jdbc.queryForList(
+                        "SELECT user_id FROM notifications WHERE reservation_id = ?", UUID.class, upcomingA)));
+        assertEquals(
+                2,
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM notifications WHERE reservation_id = ?", Integer.class, upcomingA));
+        assertEquals(
+                1,
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM notifications WHERE reservation_id = ?", Integer.class, upcomingB),
+                "Les notifications des autres réservations restent");
     }
 
     // Plus aucune notification après l'annulation (ex. « fin proche » du traitement planifié)
@@ -353,10 +399,14 @@ class ReservationChangeTest {
 
         notificationService.checkEndingSoon();
 
-        assertEquals(0, jdbc.queryForObject(
-            "SELECT COUNT(*) FROM notifications WHERE reservation_id = ?", Integer.class, ending));
-        assertEquals(2, jdbc.queryForObject(
-            "SELECT COUNT(*) FROM notifications WHERE reservation_id = ?", Integer.class, notCancelled));
+        assertEquals(
+                0,
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM notifications WHERE reservation_id = ?", Integer.class, ending));
+        assertEquals(
+                2,
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM notifications WHERE reservation_id = ?", Integer.class, notCancelled));
     }
 
     // Une réservation annulée n'occupe pas le véhicule, même si sa période est en cours
@@ -366,8 +416,8 @@ class ReservationChangeTest {
         jdbc.update("UPDATE reservations SET cancelled_at = ? WHERE id = ?", NOW.minusDays(1), cancelledNow);
 
         mockMvc.perform(get("/api/v1/vehicles/" + car).header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("AVAILABLE"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("AVAILABLE"));
     }
 
     // --- Historique : statut calculé et filtre ---
@@ -377,19 +427,17 @@ class ReservationChangeTest {
         cancel(driverA, upcomingA).andExpect(status().isOk());
 
         listWithStatus("CANCELLED")
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(upcomingA.toString())))
-            .andExpect(jsonPath("$.content[0].status").value("CANCELLED"));
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(upcomingA.toString())))
+                .andExpect(jsonPath("$.content[0].status").value("CANCELLED"));
         listWithStatus("ACTIVE")
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(startedA.toString(), upcomingB.toString())));
-        listWithStatus("UPCOMING")
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(upcomingB.toString())));
-        listWithStatus("IN_PROGRESS")
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(startedA.toString())));
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(startedA.toString(), upcomingB.toString())));
+        listWithStatus("UPCOMING").andExpect(jsonPath("$.content[*].id", containsInAnyOrder(upcomingB.toString())));
+        listWithStatus("IN_PROGRESS").andExpect(jsonPath("$.content[*].id", containsInAnyOrder(startedA.toString())));
 
         jdbc.update("UPDATE reservations SET returned_at = ? WHERE id = ?", NOW, startedA);
         listWithStatus("RETURNED")
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(startedA.toString())))
-            .andExpect(jsonPath("$.content[0].status").value("RETURNED"));
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(startedA.toString())))
+                .andExpect(jsonPath("$.content[0].status").value("RETURNED"));
     }
 
     @Test
@@ -403,14 +451,14 @@ class ReservationChangeTest {
         cancel(agent, upcomingA).andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/dashboard").header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.myStats.totalReservations").value(2))
-            .andExpect(jsonPath("$.myStats.activeReservations").value(2));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myStats.totalReservations").value(2))
+                .andExpect(jsonPath("$.myStats.activeReservations").value(2));
 
         // Réservations par agent (vue administrateur) : l'annulée ne compte pas
         mockMvc.perform(get("/api/v1/dashboard").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.reservationsByAgent[0].count").value(2));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservationsByAgent[0].count").value(2));
     }
 
     @AfterEach
@@ -429,8 +477,9 @@ class ReservationChangeTest {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline && !request.isDone()) {
             Integer waiting = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE ?",
-                Integer.class, "%" + sqlFragment + "%");
+                    "SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE ?",
+                    Integer.class,
+                    "%" + sqlFragment + "%");
             if (waiting > 0) {
                 return true;
             }
@@ -449,30 +498,31 @@ class ReservationChangeTest {
 
     private ResultActions update(User actor, UUID reservationId, Map<String, Object> body) throws Exception {
         return mockMvc.perform(patch("/api/v1/reservations/" + reservationId)
-            .header(HttpHeaders.AUTHORIZATION, bearer(actor))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(body)));
+                .header(HttpHeaders.AUTHORIZATION, bearer(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     private ResultActions cancel(User actor, UUID reservationId) throws Exception {
         return mockMvc.perform(post("/api/v1/reservations/" + reservationId + "/cancel")
-            .header(HttpHeaders.AUTHORIZATION, bearer(actor)));
+                .header(HttpHeaders.AUTHORIZATION, bearer(actor)));
     }
 
-    private ResultActions reserve(User driver, UUID vehicleId, OffsetDateTime start, OffsetDateTime end) throws Exception {
+    private ResultActions reserve(User driver, UUID vehicleId, OffsetDateTime start, OffsetDateTime end)
+            throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("vehicleId", vehicleId.toString());
         body.put("startDate", start.toString());
         body.put("endDate", end.toString());
         return mockMvc.perform(post("/api/v1/reservations")
-            .header(HttpHeaders.AUTHORIZATION, bearer(driver))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(body)));
+                .header(HttpHeaders.AUTHORIZATION, bearer(driver))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     private ResultActions listWithStatus(String status) throws Exception {
-        return mockMvc.perform(get("/api/v1/reservations").param("status", status)
-            .header(HttpHeaders.AUTHORIZATION, bearer(agent)));
+        return mockMvc.perform(
+                get("/api/v1/reservations").param("status", status).header(HttpHeaders.AUTHORIZATION, bearer(agent)));
     }
 
     private String bearer(User user) {
@@ -481,23 +531,37 @@ class ReservationChangeTest {
 
     private UUID insertVehicle(String plate) {
         return jdbc.queryForObject(
-            "INSERT INTO vehicles (tenant_id, plate_number, brand, model, mileage_km, condition, status) "
-                + "VALUES (?, ?, 'Toyota', 'Yaris', ?, 'GOOD', 'AVAILABLE') RETURNING id",
-            UUID.class, Tenants.DEFAULT_ID, plate, MILEAGE);
+                "INSERT INTO vehicles (tenant_id, plate_number, brand, model, mileage_km, condition, status) "
+                        + "VALUES (?, ?, 'Toyota', 'Yaris', ?, 'GOOD', 'AVAILABLE') RETURNING id",
+                UUID.class,
+                Tenants.DEFAULT_ID,
+                plate,
+                MILEAGE);
     }
 
     // Agent référent : agent (compté dans ses statistiques). Déjà commencée : le véhicule a été remis
     private UUID insertReservation(User driver, UUID vehicleId, OffsetDateTime start, OffsetDateTime end) {
         return jdbc.queryForObject(
-            "INSERT INTO reservations (tenant_id, vehicle_id, driver_id, agent_id, start_date, end_date, "
-                + "condition_before, mileage_start, handed_over_at) VALUES (?, ?, ?, ?, ?, ?, 'GOOD', ?, ?) RETURNING id",
-            UUID.class, Tenants.DEFAULT_ID, vehicleId, driver.getId(), agent.getId(), start, end, MILEAGE,
-            start.isAfter(NOW) ? null : start);
+                "INSERT INTO reservations (tenant_id, vehicle_id, driver_id, agent_id, start_date, end_date, "
+                        + "condition_before, mileage_start, handed_over_at) VALUES (?, ?, ?, ?, ?, ?, 'GOOD', ?, ?) RETURNING id",
+                UUID.class,
+                Tenants.DEFAULT_ID,
+                vehicleId,
+                driver.getId(),
+                agent.getId(),
+                start,
+                end,
+                MILEAGE,
+                start.isAfter(NOW) ? null : start);
     }
 
     private void insertNotification(User user, UUID reservationId, String type) {
-        jdbc.update("INSERT INTO notifications (tenant_id, user_id, reservation_id, type) VALUES (?, ?, ?, ?)",
-            Tenants.DEFAULT_ID, user.getId(), reservationId, type);
+        jdbc.update(
+                "INSERT INTO notifications (tenant_id, user_id, reservation_id, type) VALUES (?, ?, ?, ?)",
+                Tenants.DEFAULT_ID,
+                user.getId(),
+                reservationId,
+                type);
     }
 
     private <T> T column(UUID reservationId, String column, Class<T> type) {

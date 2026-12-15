@@ -1,19 +1,17 @@
 package app.parkyn.repository;
 
+import app.parkyn.model.User;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import app.parkyn.model.User;
-import jakarta.persistence.LockModeType;
 
 public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificationExecutor<User> {
     @EntityGraph(attributePaths = "roles")
@@ -25,7 +23,8 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     @Query(value = "SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(:email))", nativeQuery = true)
     boolean existsByEmailInAnyTenant(@Param("email") String email);
 
-    // Verrou d'écriture sur la ligne de l'utilisateur jusqu'à la fin de la transaction : sérialise ses logins simultanés
+    // Verrou d'écriture sur la ligne de l'utilisateur jusqu'à la fin de la transaction : sérialise ses logins
+    // simultanés
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :id")
     Optional<User> findByIdForUpdate(@Param("id") UUID id);
@@ -47,7 +46,8 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     Set<String> findPermissionCodesByUserId(@Param("userId") UUID userId);
 
     // Admins actifs du tenant, verrouillés (SELECT ... FOR UPDATE) jusqu'à la fin de la transaction, triés par id
-    // pour que deux transactions les verrouillent dans le même ordre. Un rôle compte s'il est système ou du tenant de l'utilisateur. Le IN évite DISTINCT, interdit avec FOR UPDATE.
+    // pour que deux transactions les verrouillent dans le même ordre. Un rôle compte s'il est système ou du tenant de
+    // l'utilisateur. Le IN évite DISTINCT, interdit avec FOR UPDATE.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
     SELECT u FROM User u
@@ -59,8 +59,8 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
         WHERE p.code = :permissionCode AND (r.tenantId IS NULL OR r.tenantId = u2.tenantId))
     ORDER BY u.id
     """)
-    List<User> findActiveHoldersForUpdate(@Param("tenantId") UUID tenantId,
-                                          @Param("status") User.Status status,
-                                          @Param("permissionCode") String permissionCode);
-
+    List<User> findActiveHoldersForUpdate(
+            @Param("tenantId") UUID tenantId,
+            @Param("status") User.Status status,
+            @Param("permissionCode") String permissionCode);
 }

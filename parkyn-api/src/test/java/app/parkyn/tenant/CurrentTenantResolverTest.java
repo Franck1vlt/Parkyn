@@ -5,17 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.parkyn.model.User;
 import java.util.List;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-
-import app.parkyn.model.User;
 
 /**
  * Le résolveur décide quelles données chaque session Hibernate peut voir.
@@ -51,8 +49,9 @@ class CurrentTenantResolverTest {
     // Requête publique : Spring Security pose un utilisateur anonyme
     @Test
     void anonymousIsRoot() {
-        SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken(
-            "key", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+        SecurityContextHolder.getContext()
+                .setAuthentication(new AnonymousAuthenticationToken(
+                        "key", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
 
         assertTrue(resolver.isRoot(resolver.resolveCurrentTenantIdentifier()));
     }
@@ -64,27 +63,29 @@ class CurrentTenantResolverTest {
 
     @Test
     void explicitTenantWinsOverRoot() {
-        TenantContext.runAs(TENANT_B, () ->
-            assertEquals(TENANT_B, resolver.resolveCurrentTenantIdentifier()));
+        TenantContext.runAs(TENANT_B, () -> assertEquals(TENANT_B, resolver.resolveCurrentTenantIdentifier()));
 
-        assertTrue(resolver.isRoot(resolver.resolveCurrentTenantIdentifier()), "Le tenant explicite doit être retiré après");
+        assertTrue(
+                resolver.isRoot(resolver.resolveCurrentTenantIdentifier()),
+                "Le tenant explicite doit être retiré après");
     }
 
     // Imbriqué : à la sortie du runAs intérieur, le tenant extérieur est rétabli (pas simplement retiré)
     @Test
     void nestedExplicitTenantRestoresOuterOne() {
         TenantContext.runAs(Tenants.DEFAULT_ID, () -> {
-            TenantContext.runAs(TENANT_B, () ->
-                assertEquals(TENANT_B, resolver.resolveCurrentTenantIdentifier()));
+            TenantContext.runAs(TENANT_B, () -> assertEquals(TENANT_B, resolver.resolveCurrentTenantIdentifier()));
             assertEquals(Tenants.DEFAULT_ID, resolver.resolveCurrentTenantIdentifier());
         });
     }
 
     @Test
     void explicitTenantIsRemovedEvenOnFailure() {
-        assertThrows(IllegalStateException.class, () -> TenantContext.runAs(TENANT_B, () -> {
-            throw new IllegalStateException("échec du traitement");
-        }));
+        assertThrows(
+                IllegalStateException.class,
+                () -> TenantContext.runAs(TENANT_B, () -> {
+                    throw new IllegalStateException("échec du traitement");
+                }));
 
         assertTrue(resolver.isRoot(resolver.resolveCurrentTenantIdentifier()));
     }
@@ -113,7 +114,7 @@ class CurrentTenantResolverTest {
     }
 
     private static void authenticate(Object principal) {
-        SecurityContextHolder.getContext().setAuthentication(
-            new UsernamePasswordAuthenticationToken(principal, null, List.of()));
+        SecurityContextHolder.getContext()
+                .setAuthentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()));
     }
 }

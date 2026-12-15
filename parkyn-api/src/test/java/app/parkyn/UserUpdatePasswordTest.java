@@ -14,12 +14,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.dto.LoginRequest;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,11 +35,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import app.parkyn.dto.LoginRequest;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.security.JwtService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -55,12 +53,23 @@ class UserUpdatePasswordTest {
     // Phrase écrite en littéral : le test ne dépend pas de la constante de production
     private static final String ONLY_SPACES_MESSAGE = "Le mot de passe ne peut pas être composé uniquement d'espaces";
 
-    @Autowired MockMvc mockMvc;
-    @Autowired ObjectMapper objectMapper;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
 
     private User adminA;
     private User agentA;
@@ -71,8 +80,12 @@ class UserUpdatePasswordTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.update("INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
-            TENANT_A, "Entreprise A", TENANT_B, "Entreprise B");
+        jdbc.update(
+                "INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
+                TENANT_A,
+                "Entreprise A",
+                TENANT_B,
+                "Entreprise B");
         TestUsers testUsersA = new TestUsers(userRepository, jdbc, passwordEncoder).inTenant(TENANT_A);
         TestUsers testUsersB = new TestUsers(userRepository, jdbc, passwordEncoder).inTenant(TENANT_B);
 
@@ -90,9 +103,9 @@ class UserUpdatePasswordTest {
     @Test
     void passwordOf11CharsIsRejectedAndHashUnchanged() throws Exception {
         patchPassword(adminA, driverA.getId(), "a".repeat(11))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors", aMapWithSize(1)))
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors", aMapWithSize(1)))
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(driverHashBefore, hashOf(driverA.getId()));
     }
@@ -100,9 +113,9 @@ class UserUpdatePasswordTest {
     @Test
     void passwordOf129CharsIsRejectedAndHashUnchanged() throws Exception {
         patchPassword(adminA, driverA.getId(), "a".repeat(129))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors", aMapWithSize(1)))
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors", aMapWithSize(1)))
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(driverHashBefore, hashOf(driverA.getId()));
     }
@@ -110,8 +123,8 @@ class UserUpdatePasswordTest {
     @Test
     void emptyPasswordIsRejectedAndHashUnchanged() throws Exception {
         patchPassword(adminA, driverA.getId(), "")
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(driverHashBefore, hashOf(driverA.getId()));
     }
@@ -119,8 +132,8 @@ class UserUpdatePasswordTest {
     @Test
     void twelveSpacesAreRejectedWithDedicatedMessage() throws Exception {
         patchPassword(adminA, driverA.getId(), " ".repeat(12))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.password", hasItem(ONLY_SPACES_MESSAGE)));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password", hasItem(ONLY_SPACES_MESSAGE)));
 
         assertEquals(driverHashBefore, hashOf(driverA.getId()));
     }
@@ -160,12 +173,13 @@ class UserUpdatePasswordTest {
         }
 
         send(adminA, driverA.getId(), body)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.firstname").value("Nouveau"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstname").value("Nouveau"));
 
         assertEquals(driverHashBefore, hashOf(driverA.getId()));
-        assertEquals("Nouveau", jdbc.queryForObject(
-            "SELECT first_name FROM users WHERE id = ?", String.class, driverA.getId()));
+        assertEquals(
+                "Nouveau",
+                jdbc.queryForObject("SELECT first_name FROM users WHERE id = ?", String.class, driverA.getId()));
         loginWith("driver@a.test", OLD_PASSWORD).andExpect(status().isOk());
     }
 
@@ -176,16 +190,21 @@ class UserUpdatePasswordTest {
     void errorMessagesMatchRegistration(int length) throws Exception {
         String password = "a".repeat(length);
         List<String> registrationMessages = passwordMessages(registerWith(password)
-            .andExpect(status().isBadRequest())
-            .andReturn().getResponse().getContentAsString());
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
         assertFalse(registrationMessages.isEmpty());
 
         List<String> updateMessages = passwordMessages(patchPassword(adminA, driverA.getId(), password)
-            .andExpect(status().isBadRequest())
-            .andReturn().getResponse().getContentAsString());
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
 
-        assertTrue(updateMessages.containsAll(registrationMessages),
-            "PATCH /users/{id} doit contenir " + registrationMessages + " mais renvoie " + updateMessages);
+        assertTrue(
+                updateMessages.containsAll(registrationMessages),
+                "PATCH /users/{id} doit contenir " + registrationMessages + " mais renvoie " + updateMessages);
     }
 
     // --- Le mot de passe ne sort jamais ---
@@ -195,18 +214,18 @@ class UserUpdatePasswordTest {
         String distinctive = "Zq7!Xk2#Wp9";
 
         patchPassword(adminA, driverA.getId(), distinctive)
-            .andExpect(status().isBadRequest())
-            .andExpect(content().string(not(containsString(distinctive))));
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(not(containsString(distinctive))));
     }
 
     @Test
     void successResponseDoesNotContainPassword() throws Exception {
         patchPassword(adminA, driverA.getId(), VALID_PASSWORD)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.email").value("driver@a.test"))
-            .andExpect(jsonPath("$.password").doesNotExist())
-            .andExpect(content().string(not(containsString(VALID_PASSWORD))))
-            .andExpect(content().string(not(containsString("argon2"))));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("driver@a.test"))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(content().string(not(containsString(VALID_PASSWORD))))
+                .andExpect(content().string(not(containsString("argon2"))));
     }
 
     // --- Ordre validation / permission / tenant ---
@@ -215,8 +234,8 @@ class UserUpdatePasswordTest {
     @Test
     void missingPermissionWithInvalidPasswordGives400BeforeForbidden() throws Exception {
         patchPassword(otherDriverA, driverA.getId(), "a".repeat(11))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(driverHashBefore, hashOf(driverA.getId()));
     }
@@ -246,8 +265,8 @@ class UserUpdatePasswordTest {
         String hashBefore = hashOf(driverB.getId());
 
         patchPassword(adminA, driverB.getId(), "a".repeat(11))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(hashBefore, hashOf(driverB.getId()));
     }
@@ -262,9 +281,9 @@ class UserUpdatePasswordTest {
 
     private ResultActions send(User actor, UUID targetId, Map<String, Object> body) throws Exception {
         return mockMvc.perform(patch("/api/v1/users/" + targetId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(body)));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     // Inscription publique avec un mot de passe invalide : la validation répond avant tout effet
@@ -275,20 +294,21 @@ class UserUpdatePasswordTest {
         body.put("email", "register@parkyn.app");
         body.put("password", password);
         return mockMvc.perform(post("/api/v1/auth/register")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(body)));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     private ResultActions loginWith(String email, String password) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new LoginRequest(email, password)))
-            .accept(MediaType.APPLICATION_JSON));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest(email, password)))
+                .accept(MediaType.APPLICATION_JSON));
     }
 
     private List<String> passwordMessages(String responseBody) {
         List<String> messages = new ArrayList<>();
-        for (JsonNode message : objectMapper.readTree(responseBody).path("errors").path("password")) {
+        for (JsonNode message :
+                objectMapper.readTree(responseBody).path("errors").path("password")) {
             messages.add(message.asString());
         }
         return messages;

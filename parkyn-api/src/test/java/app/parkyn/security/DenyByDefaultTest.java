@@ -2,23 +2,22 @@ package app.parkyn.security;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.parkyn.IntegrationTest;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
-
 import org.junit.jupiter.api.Test;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
-
-import app.parkyn.IntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-@IntegrationTest 
+@IntegrationTest
 class DenyByDefaultTest {
 
-    @Autowired RequestMappingHandlerMapping handlerMapping;
+    @Autowired
+    RequestMappingHandlerMapping handlerMapping;
 
-    @Test 
+    @Test
     void everyEndpointIsProtectedOrExplicitlyPublic() {
         List<String> unprotected = new ArrayList<>();
 
@@ -34,7 +33,7 @@ class DenyByDefaultTest {
 
             // 3 : protégé si @PreAuthorize sur la méthode OU sur sa classe (getBeanType())
             if (method.isAnnotationPresent(PreAuthorize.class)
-                || handlerMethod.getBeanType().isAnnotationPresent(PreAuthorize.class)) {
+                    || handlerMethod.getBeanType().isAnnotationPresent(PreAuthorize.class)) {
                 return;
             }
             // 4 : ou public si @PublicEndpoint sur la méthode

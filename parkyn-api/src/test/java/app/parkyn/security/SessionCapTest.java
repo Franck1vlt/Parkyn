@@ -5,6 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.IntegrationTest;
+import app.parkyn.TestRequests;
+import app.parkyn.TestSessions;
+import app.parkyn.TestUsers;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.OffsetDateTime;
@@ -17,7 +24,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,24 +36,23 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import app.parkyn.IntegrationTest;
-import app.parkyn.TestRequests;
-import app.parkyn.TestSessions;
-import app.parkyn.TestUsers;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import jakarta.servlet.http.Cookie;
-
 // Plafond de sessions par utilisateur : au login, on garde au plus 3 familles actives (une famille = un appareil)
 @AutoConfigureMockMvc
 @IntegrationTest
 @TestPropertySource(properties = "parkyn.session.max-active-per-user=3")
 public class SessionCapTest {
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbcTemplate;
-    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     private static final int CAP = 3;
     private static final String EMAIL = "alice@parkyn.app";
@@ -90,8 +95,10 @@ public class SessionCapTest {
         Cookie oldest = seedFamily(alice, 3);
         Cookie middle = seedFamily(alice, 2);
         Cookie newest = seedFamily(alice, 1);
-        testSessions.create(alice, OffsetDateTime.now().minusDays(1), OffsetDateTime.now().minusMinutes(1));
-        testSessions.revoke(testSessions.create(alice, OffsetDateTime.now().minusDays(1), OffsetDateTime.now().plusDays(7)));
+        testSessions.create(
+                alice, OffsetDateTime.now().minusDays(1), OffsetDateTime.now().minusMinutes(1));
+        testSessions.revoke(testSessions.create(
+                alice, OffsetDateTime.now().minusDays(1), OffsetDateTime.now().plusDays(7)));
 
         Cookie current = login(EMAIL);
 
@@ -106,8 +113,10 @@ public class SessionCapTest {
     // Une famille expirée ou révoquée ne compte pas dans le plafond : le login n'évince personne
     @Test
     public void expiredAndRevokedFamiliesDoNotCount() throws Exception {
-        testSessions.create(alice, OffsetDateTime.now().minusDays(3), OffsetDateTime.now().minusMinutes(1));
-        testSessions.revoke(testSessions.create(alice, OffsetDateTime.now().minusDays(2), OffsetDateTime.now().plusDays(7)));
+        testSessions.create(
+                alice, OffsetDateTime.now().minusDays(3), OffsetDateTime.now().minusMinutes(1));
+        testSessions.revoke(testSessions.create(
+                alice, OffsetDateTime.now().minusDays(2), OffsetDateTime.now().plusDays(7)));
         Cookie active = seedFamily(alice, 1);
         assertEquals(1, testSessions.activeFamilies(alice));
         int revokedBefore = countRevokedSessions();
@@ -124,8 +133,13 @@ public class SessionCapTest {
     @Test
     public void oldestIsChosenByLastActivity() throws Exception {
         // Connectée il y a 10 jours mais active hier
-        Cookie signedInLongAgoButActive = new Cookie("refresh_token", testSessions.createRotated(
-            alice, OffsetDateTime.now().minusDays(10), OffsetDateTime.now().minusDays(1), OffsetDateTime.now().plusDays(7)));
+        Cookie signedInLongAgoButActive = new Cookie(
+                "refresh_token",
+                testSessions.createRotated(
+                        alice,
+                        OffsetDateTime.now().minusDays(10),
+                        OffsetDateTime.now().minusDays(1),
+                        OffsetDateTime.now().plusDays(7)));
         // Connectée il y a 5 jours et restée inactive
         Cookie inactive = seedFamily(alice, 5);
         Cookie recent = seedFamily(alice, 2);
@@ -145,13 +159,16 @@ public class SessionCapTest {
         OffsetDateTime sameActivity = OffsetDateTime.now().minusDays(2);
         List<Cookie> tied = new ArrayList<>();
         for (int i = 0; i < CAP; i++) {
-            tied.add(new Cookie("refresh_token",
-                testSessions.create(alice, sameActivity, OffsetDateTime.now().plusDays(7))));
+            tied.add(new Cookie(
+                    "refresh_token",
+                    testSessions.create(
+                            alice, sameActivity, OffsetDateTime.now().plusDays(7))));
         }
         // Tri fait par PostgreSQL : l'ordre des UUID de Java (signé) n'est pas le même
         UUID smallest = jdbcTemplate.queryForObject(
-            "SELECT family_id FROM user_sessions WHERE user_id = ? ORDER BY family_id LIMIT 1",
-            UUID.class, alice.getId());
+                "SELECT family_id FROM user_sessions WHERE user_id = ? ORDER BY family_id LIMIT 1",
+                UUID.class,
+                alice.getId());
 
         login(EMAIL);
 
@@ -302,17 +319,20 @@ public class SessionCapTest {
 
     // Famille créée en base avec une seule session, dont la dernière activité date de daysAgo jours
     private Cookie seedFamily(User user, int daysAgo) {
-        String token = testSessions.create(user, OffsetDateTime.now().minusDays(daysAgo), OffsetDateTime.now().plusDays(7));
+        String token = testSessions.create(
+                user,
+                OffsetDateTime.now().minusDays(daysAgo),
+                OffsetDateTime.now().plusDays(7));
         return new Cookie("refresh_token", token);
     }
 
     private Cookie login(String email) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
-                .header("User-Agent", "Laptop")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
-            .andExpect(status().isOk())
-            .andReturn();
+                        .header("User-Agent", "Laptop")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
         Cookie cookie = result.getResponse().getCookie("refresh_token");
         assertNotNull(cookie);
         return cookie;
@@ -326,22 +346,23 @@ public class SessionCapTest {
     }
 
     private ResultActions refreshRequest(Cookie cookie) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/refresh")
-            .with(TestRequests.csrfToken())
-            .cookie(cookie));
+        return mockMvc.perform(
+                post("/api/v1/auth/refresh").with(TestRequests.csrfToken()).cookie(cookie));
     }
 
     private int countRevokedSessions() {
         return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND revoked_at IS NOT NULL",
-            Integer.class, alice.getId());
+                "SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND revoked_at IS NOT NULL",
+                Integer.class,
+                alice.getId());
     }
 
     // Lecture directe en base de la famille du cookie
     private UUID familyOf(Cookie cookie) throws Exception {
         return jdbcTemplate.queryForObject(
-            "SELECT family_id FROM user_sessions WHERE refresh_token_hash = ?",
-            UUID.class, sha256Hex(cookie.getValue()));
+                "SELECT family_id FROM user_sessions WHERE refresh_token_hash = ?",
+                UUID.class,
+                sha256Hex(cookie.getValue()));
     }
 
     private static String sha256Hex(String value) throws Exception {

@@ -1,19 +1,5 @@
 package app.parkyn.service;
 
-import java.sql.SQLException;
-import java.time.OffsetDateTime;
-import java.util.Set;
-import java.util.UUID;
-
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
 import app.parkyn.dto.HandoverRequest;
 import app.parkyn.dto.ReservationRequest;
 import app.parkyn.dto.ReservationResponse;
@@ -31,7 +17,19 @@ import app.parkyn.security.authorization.ReservationScope;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -45,13 +43,14 @@ public class ReservationService {
     private final ReservationScope reservationScope;
 
     private static final Set<String> STATUS_FILTERS =
-        Set.of("ACTIVE", "UPCOMING", "AWAITING_HANDOVER", "ON_HOLD", "IN_PROGRESS", "RETURNED", "CANCELLED");
+            Set.of("ACTIVE", "UPCOMING", "AWAITING_HANDOVER", "ON_HOLD", "IN_PROGRESS", "RETURNED", "CANCELLED");
 
     private static final String SLOT_TAKEN =
-        "Véhicule déjà réservé sur ce créneau : choisissez un autre véhicule ou une autre plage horaire";
+            "Véhicule déjà réservé sur ce créneau : choisissez un autre véhicule ou une autre plage horaire";
 
     @Transactional
-    public Page<ReservationResponse> getReservations(User currentUser, String status, UUID vehicleId, Pageable pageable) {
+    public Page<ReservationResponse> getReservations(
+            User currentUser, String status, UUID vehicleId, Pageable pageable) {
         if (status != null && !STATUS_FILTERS.contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut inconnu : " + status);
         }
@@ -66,14 +65,23 @@ public class ReservationService {
             var startDate = root.<OffsetDateTime>get("startDate");
             var handedOverAt = root.<OffsetDateTime>get("handedOverAt");
             switch (filter) {
-                case null -> { }
+                case null -> {}
                 case "ACTIVE" -> predicates.add(cb.and(cb.isNull(returnedAt), cb.isNull(cancelledAt)));
-                case "UPCOMING" -> predicates.add(cb.and(cb.isNull(returnedAt), cb.isNull(cancelledAt),
-                    cb.isNull(handedOverAt), cb.greaterThan(startDate, now)));
-                case "AWAITING_HANDOVER" -> predicates.add(cb.and(cb.isNull(returnedAt), cb.isNull(cancelledAt),
-                    cb.isNull(handedOverAt), cb.lessThanOrEqualTo(startDate, now), notIn(cb, root.get("id"), onHold)));
-                case "IN_PROGRESS" -> predicates.add(cb.and(cb.isNull(returnedAt), cb.isNull(cancelledAt),
-                    cb.isNotNull(handedOverAt)));
+                case "UPCOMING" ->
+                    predicates.add(cb.and(
+                            cb.isNull(returnedAt),
+                            cb.isNull(cancelledAt),
+                            cb.isNull(handedOverAt),
+                            cb.greaterThan(startDate, now)));
+                case "AWAITING_HANDOVER" ->
+                    predicates.add(cb.and(
+                            cb.isNull(returnedAt),
+                            cb.isNull(cancelledAt),
+                            cb.isNull(handedOverAt),
+                            cb.lessThanOrEqualTo(startDate, now),
+                            notIn(cb, root.get("id"), onHold)));
+                case "IN_PROGRESS" ->
+                    predicates.add(cb.and(cb.isNull(returnedAt), cb.isNull(cancelledAt), cb.isNotNull(handedOverAt)));
                 case "ON_HOLD" -> predicates.add(in(cb, root.get("id"), onHold));
                 case "RETURNED" -> predicates.add(cb.and(cb.isNotNull(returnedAt), cb.isNull(cancelledAt)));
                 case "CANCELLED" -> predicates.add(cb.isNotNull(cancelledAt));
@@ -86,17 +94,19 @@ public class ReservationService {
         };
         spec = spec.and(reservationScope.readableBy(currentUser));
         // Même instant pour le filtre et le statut affiché
-        return reservationRepository.findAll(spec, pageable)
-            .map(reservation -> ReservationResponse.from(reservation, now, onHold.contains(reservation.getId())));
+        return reservationRepository
+                .findAll(spec, pageable)
+                .map(reservation -> ReservationResponse.from(reservation, now, onHold.contains(reservation.getId())));
     }
 
     @Transactional
     public ReservationResponse addReservation(User currentUser, ReservationRequest request) {
         // Verrou sur le véhicule : deux demandes simultanées sont traitées l'une après l'autre,
         // la seconde voit la réservation de la première et reçoit le conflit
-        Vehicle vehicle = vehicleRepository.findByIdForUpdate(request.vehicleId())
-            .filter(v -> v.getDeletedAt() == null)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Véhicule introuvable"));
+        Vehicle vehicle = vehicleRepository
+                .findByIdForUpdate(request.vehicleId())
+                .filter(v -> v.getDeletedAt() == null)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Véhicule introuvable"));
 
         validateCreate(request, vehicle);
 
@@ -111,8 +121,8 @@ public class ReservationService {
         } else {
             // DRIVER : il réserve pour lui-même, sans agent référent
             if (designatesADriver(request)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Un conducteur ne peut pas désigner un autre conducteur");
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Un conducteur ne peut pas désigner un autre conducteur");
             }
             driver = currentUser;
             agent = null;
@@ -147,16 +157,18 @@ public class ReservationService {
     // Écriture : la réservation est verrouillée AVANT d'être lue, pour décider sur son état à jour
     // (sinon une modification lue avant une annulation l'écraserait). Puis contrôle de la portée.
     private Reservation lockInScope(User currentUser, UUID id, ReservationScope.Action action) {
-        reservationRepository.findByIdForUpdate(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
+        reservationRepository
+                .findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
         return findInScope(currentUser, id, action);
     }
 
     // Hors portée : même 404 qu'un id inexistant
     private Reservation findInScope(User currentUser, UUID id, ReservationScope.Action action) {
         Specification<Reservation> byId = (root, query, cb) -> cb.equal(root.get("id"), id);
-        return reservationRepository.findOne(byId.and(reservationScope.allowedFor(currentUser, action)))
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
+        return reservationRepository
+                .findOne(byId.and(reservationScope.allowedFor(currentUser, action)))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
     }
 
     // Décision R3 : le DRIVER (portée own) modifie sa réservation avant son début seulement ;
@@ -169,14 +181,14 @@ public class ReservationService {
         OffsetDateTime now = OffsetDateTime.now();
         // Le DRIVER est bloqué dès la date de début (R3), même si la réservation est en attente
         if (reservation.hasStartedAt(now) && !reservationScope.coversAll(currentUser, ReservationScope.Action.UPDATE)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Réservation commencée : seul un agent peut encore la modifier");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Réservation commencée : seul un agent peut encore la modifier");
         }
         // Tant que le véhicule n'est pas remis (à remettre, en attente), l'agent peut encore la reporter
         boolean inProgress = reservation.isHandedOver();
         if (inProgress && request.startDate() != null && !request.startDate().isEqual(reservation.getStartDate())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Réservation commencée : sa date de début ne peut plus changer");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Réservation commencée : sa date de début ne peut plus changer");
         }
 
         OffsetDateTime start = request.startDate() != null ? request.startDate() : reservation.getStartDate();
@@ -201,14 +213,15 @@ public class ReservationService {
 
         OffsetDateTime now = OffsetDateTime.now();
         if (reservation.isHandedOver()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Véhicule remis : la réservation ne peut plus être annulée, enregistrez son retour");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Véhicule remis : la réservation ne peut plus être annulée, enregistrez son retour");
         }
         // Pas encore remis : l'agent annule même après le rendez-vous (conducteur absent) ; le DRIVER
         // seulement avant le début (R3)
         if (reservation.hasStartedAt(now) && !reservationScope.coversAll(currentUser, ReservationScope.Action.CANCEL)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Réservation commencée : seul un agent peut encore l'annuler");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Réservation commencée : seul un agent peut encore l'annuler");
         }
         reservation.setCancelledAt(now);
         reservation.setCancelledBy(currentUser);
@@ -236,8 +249,9 @@ public class ReservationService {
     // et jusqu'au rendez-vous de fin. Verrous : la réservation, puis le véhicule (même ordre partout)
     @Transactional
     public ReservationResponse handOver(User currentUser, UUID id, HandoverRequest request) {
-        Reservation reservation = reservationRepository.findByIdForUpdate(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
+        Reservation reservation = reservationRepository
+                .findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
         requireOpen(reservation);
         if (reservation.isHandedOver()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Véhicule déjà remis");
@@ -245,28 +259,31 @@ public class ReservationService {
 
         OffsetDateTime now = OffsetDateTime.now();
         if (!reservation.hasStartedAt(now)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Remise des clés possible à partir de l'heure du rendez-vous");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Remise des clés possible à partir de l'heure du rendez-vous");
         }
         if (!reservation.getEndDate().isAfter(now)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Rendez-vous de retour dépassé : reportez ou annulez la réservation");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Rendez-vous de retour dépassé : reportez ou annulez la réservation");
         }
         // Verrou du véhicule AVANT de vérifier qu'il est libre : deux remises simultanées du même véhicule
         // passent l'une après l'autre, et la seconde voit la remise de la première
-        Vehicle vehicle = vehicleRepository.findByIdForUpdate(reservation.getVehicle().getId())
-            .filter(v -> v.getDeletedAt() == null)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Véhicule introuvable"));
+        Vehicle vehicle = vehicleRepository
+                .findByIdForUpdate(reservation.getVehicle().getId())
+                .filter(v -> v.getDeletedAt() == null)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Véhicule introuvable"));
         if (reservationRepository.isOnHold(id, now)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Véhicule pas encore retourné par le conducteur précédent");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Véhicule pas encore retourné par le conducteur précédent");
         }
         if (vehicle.getStatus() != Vehicle.VehicleStatus.AVAILABLE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Véhicule non disponible");
         }
         if (request.mileageStart() < vehicle.getMileageKM()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Le kilométrage ne peut pas être inférieur à celui du véhicule (" + vehicle.getMileageKM() + " km)");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Le kilométrage ne peut pas être inférieur à celui du véhicule (" + vehicle.getMileageKM()
+                            + " km)");
         }
 
         reservation.setConditionBefore(conditionOf(vehicle));
@@ -289,8 +306,8 @@ public class ReservationService {
     }
 
     // Mêmes règles qu'à la création, sans que la réservation se gêne elle-même
-    private void validateNewPeriod(Reservation reservation, OffsetDateTime start, OffsetDateTime end,
-                                   OffsetDateTime now, boolean inProgress) {
+    private void validateNewPeriod(
+            Reservation reservation, OffsetDateTime start, OffsetDateTime end, OffsetDateTime now, boolean inProgress) {
         if (!start.isBefore(end)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate must be before endDate");
         }
@@ -302,9 +319,10 @@ public class ReservationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "endDate cannot be in the past");
         }
         // Verrou sur le véhicule, comme à la création : les demandes simultanées passent l'une après l'autre
-        Vehicle vehicle = vehicleRepository.findByIdForUpdate(reservation.getVehicle().getId())
-            .filter(v -> v.getDeletedAt() == null)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Véhicule introuvable"));
+        Vehicle vehicle = vehicleRepository
+                .findByIdForUpdate(reservation.getVehicle().getId())
+                .filter(v -> v.getDeletedAt() == null)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Véhicule introuvable"));
         // Une location en cours peut être prolongée même si le véhicule est passé en maintenance entre-temps
         if (!inProgress && vehicle.getStatus() != Vehicle.VehicleStatus.AVAILABLE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Véhicule non disponible");
@@ -332,14 +350,16 @@ public class ReservationService {
         Vehicle vehicle = reservation.getVehicle();
         vehicle.setMileageKM(request.mileageEnd());
         // L'état constaté au retour devient l'état du véhicule (réutilisé par la réservation suivante)
-        vehicle.setCondition(Vehicle.VehicleCondition.valueOf(request.conditionAfter().name()));
+        vehicle.setCondition(
+                Vehicle.VehicleCondition.valueOf(request.conditionAfter().name()));
 
         return toResponse(reservationRepository.saveAndFlush(reservation));
     }
 
     private Reservation findReservationOrThrow(UUID id) {
-        return reservationRepository.findByIdForUpdate(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
+        return reservationRepository
+                .findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NotFoundMessages.RESERVATION));
     }
 
     // Filet de sécurité : si une écriture contourne le verrou, la contrainte reservations_no_overlap (V14)
@@ -359,51 +379,52 @@ public class ReservationService {
     // Un champ de conducteur dans la requête : réservé à la création pour un tiers (AGENT, ADMIN)
     private boolean designatesADriver(ReservationRequest request) {
         return request.driverId() != null
-            || request.driverFirstName() != null
-            || request.driverLastName() != null
-            || request.driverEmail() != null;
+                || request.driverFirstName() != null
+                || request.driverLastName() != null
+                || request.driverEmail() != null;
     }
 
     // Les deux enums ont les mêmes valeurs (EXCELLENT, GOOD, FAIR, POOR) : conversion par le nom
     private Reservation.Condition conditionOf(Vehicle vehicle) {
         if (vehicle.getCondition() == null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "État du véhicule inconnu : renseignez-le avant de le réserver");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "État du véhicule inconnu : renseignez-le avant de le réserver");
         }
         return Reservation.Condition.valueOf(vehicle.getCondition().name());
     }
 
-    private void validateCreate(ReservationRequest request, Vehicle vehicle){
+    private void validateCreate(ReservationRequest request, Vehicle vehicle) {
         // Le véhicule est disponible ?
         if (vehicle.getStatus() != Vehicle.VehicleStatus.AVAILABLE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Véhicule non disponible");
         }
 
         // Les dates sont cohérentes ?
-        if (!request.startDate().isBefore(request.endDate())){
+        if (!request.startDate().isBefore(request.endDate())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate must be before endDate");
         }
 
         // La réservation n'est pas dans le passé
-        if (request.startDate().isBefore(OffsetDateTime.now())){
+        if (request.startDate().isBefore(OffsetDateTime.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate cannot be in the past");
         }
 
         // Pas de conflit de réservation
-        if (reservationRepository.hasConflict(vehicle.getId(), request.startDate(), request.endDate())){
+        if (reservationRepository.hasConflict(vehicle.getId(), request.startDate(), request.endDate())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, SLOT_TAKEN);
         }
     }
 
-    private void validateReturn(Reservation reservation, ReturnVehicleRequest request){
+    private void validateReturn(Reservation reservation, ReturnVehicleRequest request) {
         if (reservation.getCancelledAt() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Réservation annulée");
         }
         // Pas de retour sans remise : le kilométrage de départ n'est pas connu, et un véhicule en attente
         // est encore dehors avec le conducteur précédent
         if (!reservation.isHandedOver()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Véhicule pas encore remis : enregistrez d'abord la remise des clés, ou annulez la réservation");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Véhicule pas encore remis : enregistrez d'abord la remise des clés, ou annulez la réservation");
         }
 
         // La réservation n'est pas déjà retournée
@@ -412,13 +433,15 @@ public class ReservationService {
         }
 
         // Le kilométrage de fin est cohérent avec le véhicule
-        if (request.mileageEnd() < reservation.getMileageStart()){
+        if (request.mileageEnd() < reservation.getMileageStart()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "mileageEnd cannot be less than mileageStart");
         }
 
         // Les dommages sont signalés, les détails doivent être fournis
-        if (request.damageReported() && (request.damageDetails() == null || request.damageDetails().isBlank())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "damageDetails must be provided if damageReported is true");
+        if (request.damageReported()
+                && (request.damageDetails() == null || request.damageDetails().isBlank())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "damageDetails must be provided if damageReported is true");
         }
     }
 }

@@ -1,8 +1,7 @@
 package app.parkyn.security.authorization;
 
-import org.springframework.stereotype.Component;
-
 import app.parkyn.model.User;
+import org.springframework.stereotype.Component;
 
 @Component
 public class UserAccessPolicy {
@@ -28,9 +27,10 @@ public class UserAccessPolicy {
         }
         return switch (actor.getRole()) {
             case ADMIN -> AccessDecision.GRANTED;
-            case AGENT -> requestedRole == User.Role.DRIVER
-                ? AccessDecision.GRANTED
-                : new AccessDecision.Denied("Un agent ne peut attribuer que le rôle conducteur");
+            case AGENT ->
+                requestedRole == User.Role.DRIVER
+                        ? AccessDecision.GRANTED
+                        : new AccessDecision.Denied("Un agent ne peut attribuer que le rôle conducteur");
             case DRIVER -> new AccessDecision.Denied("Un conducteur ne peut pas attribuer de rôle");
         };
     }

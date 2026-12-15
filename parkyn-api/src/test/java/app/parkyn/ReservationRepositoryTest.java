@@ -1,11 +1,5 @@
 package app.parkyn;
 
-import java.time.OffsetDateTime;
-
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,13 +13,22 @@ import app.parkyn.repository.ReservationRepository;
 import app.parkyn.repository.UserRepository;
 import app.parkyn.repository.VehicleRepository;
 import app.parkyn.tenant.Tenants;
+import java.time.OffsetDateTime;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 
 @RepositoryTest
 class ReservationRepositoryTest {
 
-    @Autowired ReservationRepository reservationRepository;
-    @Autowired VehicleRepository vehicleRepository;
-    @Autowired UserRepository userRepository;
+    @Autowired
+    ReservationRepository reservationRepository;
+
+    @Autowired
+    VehicleRepository vehicleRepository;
+
+    @Autowired
+    UserRepository userRepository;
 
     // Date fixe pour tous les tests
     private static final OffsetDateTime T0 = OffsetDateTime.parse("2026-11-02T10:00:00Z");
@@ -56,8 +59,8 @@ class ReservationRepositoryTest {
         return vehicleRepository.saveAndFlush(vehicle);
     }
 
-    private Reservation saveReservation(Vehicle vehicle, User driver, User agent,
-                                        OffsetDateTime start, OffsetDateTime end) {
+    private Reservation saveReservation(
+            Vehicle vehicle, User driver, User agent, OffsetDateTime start, OffsetDateTime end) {
         Reservation reservation = new Reservation();
         reservation.setTenantId(Tenants.DEFAULT_ID);
         reservation.setVehicle(vehicle);
@@ -70,7 +73,7 @@ class ReservationRepositoryTest {
         return reservationRepository.saveAndFlush(reservation);
     }
 
-    @Test 
+    @Test
     void overlappingReservationIsAConflict() {
         Vehicle vehicle = saveVehicle("ABC123");
         User driver = saveUser("driver@example.com", User.Role.DRIVER);
@@ -83,7 +86,7 @@ class ReservationRepositoryTest {
         assertTrue(reservationRepository.hasConflict(vehicle.getId(), newStart, newEnd));
     }
 
-    @Test 
+    @Test
     void includedReservationIsAConflict() {
         Vehicle vehicle = saveVehicle("ABC123");
         User driver = saveUser("driver@example.com", User.Role.DRIVER);
@@ -96,7 +99,7 @@ class ReservationRepositoryTest {
         assertTrue(reservationRepository.hasConflict(vehicle.getId(), newStart, newEnd));
     }
 
-    @Test 
+    @Test
     void adjacentReservationsAreNotAConflict() {
         Vehicle vehicle = saveVehicle("ABC123");
         User driver = saveUser("driver@example.com", User.Role.DRIVER);
@@ -109,7 +112,7 @@ class ReservationRepositoryTest {
         assertFalse(reservationRepository.hasConflict(vehicle.getId(), newStart, newEnd));
     }
 
-    @Test 
+    @Test
     void returnedReservationIsNotAConflict() {
         Vehicle vehicle = saveVehicle("ABC123");
         User driver = saveUser("driver@example.com", User.Role.DRIVER);
@@ -124,7 +127,7 @@ class ReservationRepositoryTest {
         assertFalse(reservationRepository.hasConflict(vehicle.getId(), newStart, newEnd));
     }
 
-    @Test 
+    @Test
     void samePeriodWithDifferentVehicleIsNotAConflict() {
         Vehicle vehicle1 = saveVehicle("ABC123");
         Vehicle vehicle2 = saveVehicle("XYZ789");
@@ -143,10 +146,12 @@ class ReservationRepositoryTest {
         OffsetDateTime start = T0;
         OffsetDateTime end = T0.plusHours(2);
         saveReservation(vehicle, driver, null, start, end);
-        assertEquals(1, reservationRepository
-            .findAll((root, query, cb) -> null, PageRequest.of(0, 10))
-            .getContent()
-            .size());
+        assertEquals(
+                1,
+                reservationRepository
+                        .findAll((root, query, cb) -> null, PageRequest.of(0, 10))
+                        .getContent()
+                        .size());
     }
 
     @Test
@@ -161,7 +166,7 @@ class ReservationRepositoryTest {
         assertEquals(1, reservationRepository.findLatestDrivers(agent.getId()).size());
     }
 
-    @Test 
+    @Test
     void findLatestDriversWithNullAgentId() {
         Vehicle vehicle = saveVehicle("ABC123");
         User driver1 = saveUser("driver1@example.com", User.Role.DRIVER);

@@ -8,6 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
+import app.parkyn.service.NotificationService;
+import app.parkyn.tenant.Tenants;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -15,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,12 +31,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.security.JwtService;
-import app.parkyn.service.NotificationService;
-import app.parkyn.tenant.Tenants;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -49,13 +47,26 @@ class ReservationOnHoldTest {
     private static final OffsetDateTime NOW = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
     private static final int MILEAGE = 50000;
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
-    @Autowired NotificationService notificationService;
-    @Autowired ObjectMapper objectMapper;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
+
+    @Autowired
+    NotificationService notificationService;
+
+    @Autowired
+    ObjectMapper objectMapper;
 
     private User driverA;
     private User driverB;
@@ -93,10 +104,10 @@ class ReservationOnHoldTest {
     @Test
     void onHoldEndsWhenTheVehicleIsReturned() throws Exception {
         mockMvc.perform(post("/api/v1/reservations/" + late + "/return")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(TestRequests.validReturnVehicleRequest())))
-            .andExpect(status().isOk());
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(TestRequests.validReturnVehicleRequest())))
+                .andExpect(status().isOk());
 
         statusOf(waiting).andExpect(jsonPath("$.status").value("AWAITING_HANDOVER"));
     }
@@ -123,45 +134,48 @@ class ReservationOnHoldTest {
     @Test
     void listFiltersOnHoldApartFromInProgress() throws Exception {
         listWithStatus("ON_HOLD")
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(waiting.toString())))
-            .andExpect(jsonPath("$.content[0].status").value("ON_HOLD"));
-        listWithStatus("IN_PROGRESS")
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(late.toString())));
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(waiting.toString())))
+                .andExpect(jsonPath("$.content[0].status").value("ON_HOLD"));
+        listWithStatus("IN_PROGRESS").andExpect(jsonPath("$.content[*].id", containsInAnyOrder(late.toString())));
         listWithStatus("ACTIVE")
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(late.toString(), waiting.toString())));
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(late.toString(), waiting.toString())));
     }
 
     @Test
     void dashboardShowsOnHoldStatus() throws Exception {
         mockMvc.perform(get("/api/v1/dashboard").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.latestReservations[?(@.id == '" + waiting + "')].status").value("ON_HOLD"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.latestReservations[?(@.id == '" + waiting + "')].status")
+                        .value("ON_HOLD"));
     }
 
     // --- L'agent gère la réservation en attente ---
 
     @Test
     void agentReschedulesAReservationOnHold() throws Exception {
-        update(agent, waiting, Map.of(
-                "startDate", NOW.plusHours(1).toString(),
-                "endDate", NOW.plusHours(3).toString()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("UPCOMING"));
+        update(
+                        agent,
+                        waiting,
+                        Map.of(
+                                "startDate", NOW.plusHours(1).toString(),
+                                "endDate", NOW.plusHours(3).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UPCOMING"));
     }
 
     @Test
     void agentAddsNotesToAReservationOnHold() throws Exception {
         update(agent, waiting, Map.of("notesBefore", "Véhicule précédent en retard, client prévenu"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("ON_HOLD"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ON_HOLD"));
     }
 
     @Test
     void agentCancelsAReservationOnHold() throws Exception {
         mockMvc.perform(post("/api/v1/reservations/" + waiting + "/cancel")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("CANCELLED"));
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
     }
 
     // Le conducteur ne modifie que avant le début (R3), même en attente
@@ -174,18 +188,18 @@ class ReservationOnHoldTest {
     @Test
     void driverCannotCancelTheirReservationOnHold() throws Exception {
         mockMvc.perform(post("/api/v1/reservations/" + waiting + "/cancel")
-                .header(HttpHeaders.AUTHORIZATION, bearer(driverB)))
-            .andExpect(status().isConflict());
+                        .header(HttpHeaders.AUTHORIZATION, bearer(driverB)))
+                .andExpect(status().isConflict());
     }
 
     // Le véhicule n'a jamais été remis : pas de retour, sinon il écraserait le kilométrage du véhicule encore dehors
     @Test
     void reservationOnHoldCannotBeReturned() throws Exception {
         mockMvc.perform(post("/api/v1/reservations/" + waiting + "/return")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(TestRequests.validReturnVehicleRequest())))
-            .andExpect(status().isConflict());
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(TestRequests.validReturnVehicleRequest())))
+                .andExpect(status().isConflict());
 
         assertEquals(MILEAGE, jdbc.queryForObject("SELECT mileage_km FROM vehicles WHERE id = ?", Integer.class, car));
     }
@@ -194,8 +208,15 @@ class ReservationOnHoldTest {
     void reservationOnHoldCannotBeRescheduledIntoATakenSlot() throws Exception {
         insertReservation(driverA, car, NOW.plusHours(3), NOW.plusHours(4));
 
-        update(agent, waiting, Map.of("startDate", NOW.plusHours(2).toString(), "endDate", NOW.plusHours(5).toString()))
-            .andExpect(status().isConflict());
+        update(
+                        agent,
+                        waiting,
+                        Map.of(
+                                "startDate",
+                                NOW.plusHours(2).toString(),
+                                "endDate",
+                                NOW.plusHours(5).toString()))
+                .andExpect(status().isConflict());
     }
 
     // Pas vraiment commencée : mêmes règles qu'une réservation à venir, le véhicule en maintenance la bloque
@@ -220,18 +241,20 @@ class ReservationOnHoldTest {
         notificationService.checkOnHold();
 
         mockMvc.perform(post("/api/v1/reservations/" + waiting + "/cancel")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk());
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isOk());
 
-        assertEquals(List.of("RESERVATION_CANCELLED"), jdbc.queryForList(
-            "SELECT DISTINCT type FROM notifications WHERE reservation_id = ?", String.class, waiting));
+        assertEquals(
+                List.of("RESERVATION_CANCELLED"),
+                jdbc.queryForList(
+                        "SELECT DISTINCT type FROM notifications WHERE reservation_id = ?", String.class, waiting));
     }
 
     // Report : pas dans le passé
     @Test
     void reservationOnHoldCannotBeRescheduledInThePast() throws Exception {
         update(agent, waiting, Map.of("startDate", NOW.minusMinutes(10).toString()))
-            .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest());
     }
 
     // --- Notification : agents et administrateurs, une seule fois ---
@@ -241,12 +264,17 @@ class ReservationOnHoldTest {
         notificationService.checkOnHold();
         notificationService.checkOnHold();
 
-        assertEquals(Set.of(admin.getId(), agent.getId()), Set.copyOf(jdbc.queryForList(
-            "SELECT user_id FROM notifications WHERE reservation_id = ? AND type = 'RESERVATION_ON_HOLD'",
-            UUID.class, waiting)));
-        assertEquals(2, jdbc.queryForObject(
-            "SELECT COUNT(*) FROM notifications WHERE type = 'RESERVATION_ON_HOLD'", Integer.class),
-            "Une seule notification par destinataire, et rien pour la réservation en retard elle-même");
+        assertEquals(
+                Set.of(admin.getId(), agent.getId()),
+                Set.copyOf(jdbc.queryForList(
+                        "SELECT user_id FROM notifications WHERE reservation_id = ? AND type = 'RESERVATION_ON_HOLD'",
+                        UUID.class,
+                        waiting)));
+        assertEquals(
+                2,
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM notifications WHERE type = 'RESERVATION_ON_HOLD'", Integer.class),
+                "Une seule notification par destinataire, et rien pour la réservation en retard elle-même");
     }
 
     // N3 : vérification toutes les 15 minutes (le traitement des fins proches reste quotidien)
@@ -263,29 +291,31 @@ class ReservationOnHoldTest {
 
         notificationService.checkOnHold();
 
-        assertEquals(List.of(), jdbc.queryForList(
-            "SELECT id FROM notifications WHERE type = 'RESERVATION_ON_HOLD'", UUID.class));
+        assertEquals(
+                List.of(),
+                jdbc.queryForList("SELECT id FROM notifications WHERE type = 'RESERVATION_ON_HOLD'", UUID.class));
     }
 
     // --- Outils ---
 
     private ResultActions statusOf(UUID reservationId) throws Exception {
-        return mockMvc.perform(get("/api/v1/reservations/" + reservationId)
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk());
+        return mockMvc.perform(
+                        get("/api/v1/reservations/" + reservationId).header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isOk());
     }
 
     private ResultActions listWithStatus(String status) throws Exception {
-        return mockMvc.perform(get("/api/v1/reservations").param("status", status)
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk());
+        return mockMvc.perform(get("/api/v1/reservations")
+                        .param("status", status)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isOk());
     }
 
     private ResultActions update(User actor, UUID reservationId, Map<String, Object> body) throws Exception {
         return mockMvc.perform(patch("/api/v1/reservations/" + reservationId)
-            .header(HttpHeaders.AUTHORIZATION, bearer(actor))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(body)));
+                .header(HttpHeaders.AUTHORIZATION, bearer(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     private String bearer(User user) {
@@ -294,9 +324,12 @@ class ReservationOnHoldTest {
 
     private UUID insertVehicle(String plate) {
         return jdbc.queryForObject(
-            "INSERT INTO vehicles (tenant_id, plate_number, brand, model, mileage_km, condition, status) "
-                + "VALUES (?, ?, 'Toyota', 'Yaris', ?, 'GOOD', 'AVAILABLE') RETURNING id",
-            UUID.class, Tenants.DEFAULT_ID, plate, MILEAGE);
+                "INSERT INTO vehicles (tenant_id, plate_number, brand, model, mileage_km, condition, status) "
+                        + "VALUES (?, ?, 'Toyota', 'Yaris', ?, 'GOOD', 'AVAILABLE') RETURNING id",
+                UUID.class,
+                Tenants.DEFAULT_ID,
+                plate,
+                MILEAGE);
     }
 
     // Remise des clés enregistrée : le véhicule est dehors
@@ -306,8 +339,15 @@ class ReservationOnHoldTest {
 
     private UUID insertReservation(User driver, UUID vehicleId, OffsetDateTime start, OffsetDateTime end) {
         return jdbc.queryForObject(
-            "INSERT INTO reservations (tenant_id, vehicle_id, driver_id, agent_id, start_date, end_date, "
-                + "condition_before, mileage_start) VALUES (?, ?, ?, ?, ?, ?, 'GOOD', ?) RETURNING id",
-            UUID.class, Tenants.DEFAULT_ID, vehicleId, driver.getId(), agent.getId(), start, end, MILEAGE);
+                "INSERT INTO reservations (tenant_id, vehicle_id, driver_id, agent_id, start_date, end_date, "
+                        + "condition_before, mileage_start) VALUES (?, ?, ?, ?, ?, ?, 'GOOD', ?) RETURNING id",
+                UUID.class,
+                Tenants.DEFAULT_ID,
+                vehicleId,
+                driver.getId(),
+                agent.getId(),
+                start,
+                end,
+                MILEAGE);
     }
 }

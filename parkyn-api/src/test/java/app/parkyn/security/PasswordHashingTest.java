@@ -5,6 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.IntegrationTest;
+import app.parkyn.TestRequests;
+import app.parkyn.TestUsers;
+import app.parkyn.dto.LoginRequest;
+import app.parkyn.dto.RegisterRequest;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -13,14 +20,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
-
-import app.parkyn.IntegrationTest;
-import app.parkyn.TestRequests;
-import app.parkyn.TestUsers;
-import app.parkyn.dto.LoginRequest;
-import app.parkyn.dto.RegisterRequest;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -34,20 +33,29 @@ class PasswordHashingTest {
     private static final String PASSWORD = "Password123!";
     private static final String ARGON2_PREFIX = "{argon2}";
 
-    @Autowired MockMvc mockMvc;
-    @Autowired ObjectMapper objectMapper;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbcTemplate;
-    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     // Inscription : le hash créé est en Argon2id
     @Test
     void registeredAccountIsHashedWithArgon2id() throws Exception {
         RegisterRequest request = TestRequests.validRegisterRequest();
         mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request)))
-            .andExpect(status().isAccepted());
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isAccepted());
 
         String hash = hashOf(User.normalizeEmail(request.email()));
         assertTrue(hash.startsWith(ARGON2_PREFIX), "Hash attendu en Argon2id, obtenu : " + hash);
@@ -115,8 +123,8 @@ class PasswordHashingTest {
 
     private org.springframework.test.web.servlet.ResultActions login(String email, String password) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new LoginRequest(email, password))));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest(email, password))));
     }
 
     // Lu directement en base : c'est la valeur réellement stockée qui compte

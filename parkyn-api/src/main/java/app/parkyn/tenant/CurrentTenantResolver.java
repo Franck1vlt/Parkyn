@@ -1,8 +1,8 @@
 package app.parkyn.tenant;
 
+import app.parkyn.model.User;
 import java.util.Map;
 import java.util.UUID;
-
 import org.hibernate.cfg.AvailableSettings;
 import org.hibernate.context.spi.CurrentTenantIdentifierResolver;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
@@ -10,8 +10,6 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-
-import app.parkyn.model.User;
 
 /**
  * Donne à Hibernate le tenant de chaque session, lu à son ouverture. Ce tenant filtre toutes les requêtes

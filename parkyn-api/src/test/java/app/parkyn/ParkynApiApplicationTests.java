@@ -5,8 +5,6 @@ import org.junit.jupiter.api.Test;
 @IntegrationTest
 class ParkynApiApplicationTests {
 
-	@Test
-	void contextLoads() {
-	}
-
+    @Test
+    void contextLoads() {}
 }

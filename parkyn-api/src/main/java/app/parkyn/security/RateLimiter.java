@@ -1,17 +1,14 @@
 package app.parkyn.security;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import io.github.bucket4j.Bucket;
+import io.github.bucket4j.ConsumptionProbe;
 import java.time.Duration;
 import java.util.Map;
 import java.util.function.Supplier;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
-
-import io.github.bucket4j.Bucket;
-import io.github.bucket4j.ConsumptionProbe;
 
 @Component
 public class RateLimiter {
@@ -37,14 +34,17 @@ public class RateLimiter {
             @Value("${parkyn.rate-limit.resend-per-hour}") int resendPerHour,
             @Value("${parkyn.rate-limit.emails-per-address-per-hour}") int emailsPerAddressPerHour) {
         rules = Map.of(
-            // Deux limites : une rafale attend 1 minute, une attaque prolongée jusqu'à 1 heure
-            LOGIN, () -> Bucket.builder()
-                    .addLimit(limit -> limit.capacity(loginPerMinute).refillGreedy(loginPerMinute, Duration.ofMinutes(1)))
-                    .addLimit(limit -> limit.capacity(loginPerHour).refillGreedy(loginPerHour, Duration.ofHours(1)))
-                    .build(),
-            REGISTER, () -> perHour(registerPerHour),
-            RESEND, () -> perHour(resendPerHour),
-            EMAIL, () -> perHour(emailsPerAddressPerHour));
+                // Deux limites : une rafale attend 1 minute, une attaque prolongée jusqu'à 1 heure
+                LOGIN,
+                        () -> Bucket.builder()
+                                .addLimit(limit -> limit.capacity(loginPerMinute)
+                                        .refillGreedy(loginPerMinute, Duration.ofMinutes(1)))
+                                .addLimit(limit ->
+                                        limit.capacity(loginPerHour).refillGreedy(loginPerHour, Duration.ofHours(1)))
+                                .build(),
+                REGISTER, () -> perHour(registerPerHour),
+                RESEND, () -> perHour(resendPerHour),
+                EMAIL, () -> perHour(emailsPerAddressPerHour));
     }
 
     public ConsumptionProbe tryConsume(String rule, String value) {

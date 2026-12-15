@@ -9,6 +9,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
+import app.parkyn.tenant.Tenants;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -20,7 +24,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,11 +37,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.security.JwtService;
-import app.parkyn.tenant.Tenants;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -51,7 +49,7 @@ import tools.jackson.databind.ObjectMapper;
 class VehicleAvailabilityTest {
 
     private static final String SLOT_TAKEN =
-        "Véhicule déjà réservé sur ce créneau : choisissez un autre véhicule ou une autre plage horaire";
+            "Véhicule déjà réservé sur ce créneau : choisissez un autre véhicule ou une autre plage horaire";
     private static final OffsetDateTime NOW = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
     // Demain, heures pleines : 13 h - 15 h puis 16 h - 18 h (l'exemple de la décision R1)
     private static final OffsetDateTime TOMORROW = NOW.plusDays(1).truncatedTo(ChronoUnit.DAYS);
@@ -62,13 +60,26 @@ class VehicleAvailabilityTest {
     private static final OffsetDateTime H18 = TOMORROW.plusHours(18);
     private static final int MILEAGE = 50000;
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
-    @Autowired ObjectMapper objectMapper;
-    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
 
@@ -108,8 +119,9 @@ class VehicleAvailabilityTest {
         reserve(car, H13, H15).andExpect(status().isCreated());
 
         reserve(car, H14, H16)
-            .andExpect(status().isConflict())
-            .andExpect(result -> assertEquals(SLOT_TAKEN, result.getResponse().getContentAsString()));
+                .andExpect(status().isConflict())
+                .andExpect(
+                        result -> assertEquals(SLOT_TAKEN, result.getResponse().getContentAsString()));
         assertEquals(1, countReservationsOf(car));
     }
 
@@ -184,28 +196,30 @@ class VehicleAvailabilityTest {
     void listStatusFilterUsesComputedStatus() throws Exception {
         insertReservation(car, NOW.minusHours(1), NOW.plusHours(1));
 
-        mockMvc.perform(get("/api/v1/vehicles").param("status", "RESERVED")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.page.totalElements").value(1))
-            .andExpect(jsonPath("$.content[0].id").value(car.toString()))
-            .andExpect(jsonPath("$.content[0].status").value("RESERVED"));
+        mockMvc.perform(get("/api/v1/vehicles")
+                        .param("status", "RESERVED")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(car.toString()))
+                .andExpect(jsonPath("$.content[0].status").value("RESERVED"));
 
-        mockMvc.perform(get("/api/v1/vehicles").param("status", "AVAILABLE")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.page.totalElements").value(1))
-            .andExpect(jsonPath("$.content[0].id").value(otherCar.toString()))
-            .andExpect(jsonPath("$.content[0].status").value("AVAILABLE"));
+        mockMvc.perform(get("/api/v1/vehicles")
+                        .param("status", "AVAILABLE")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(otherCar.toString()))
+                .andExpect(jsonPath("$.content[0].status").value("AVAILABLE"));
     }
 
     @Test
     void reservedStatusCannotBeSetByHand() throws Exception {
         mockMvc.perform(patch("/api/v1/vehicles/" + car + "/status")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"status\":\"RESERVED\"}"))
-            .andExpect(status().isUnprocessableContent());
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESERVED\"}"))
+                .andExpect(status().isUnprocessableContent());
 
         assertEquals("AVAILABLE", storedStatusOf(car));
     }
@@ -217,19 +231,20 @@ class VehicleAvailabilityTest {
         reserve(car, H13, H15).andExpect(status().isCreated());
 
         freeBetween(H14, H16)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(otherCar.toString())));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(otherCar.toString())));
 
         freeBetween(H16, H18)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(car.toString(), otherCar.toString())));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(car.toString(), otherCar.toString())));
     }
 
     @Test
     void periodFilterNeedsBothBoundsInOrder() throws Exception {
-        mockMvc.perform(get("/api/v1/vehicles").param("from", H13.toString())
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/vehicles")
+                        .param("from", H13.toString())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isBadRequest());
 
         freeBetween(H15, H13).andExpect(status().isBadRequest());
     }
@@ -252,7 +267,8 @@ class VehicleAvailabilityTest {
 
         Future<MvcResult> second = executor.submit(() -> reserve(car, H13, H15).andReturn());
 
-        assertTrue(blockedOnLock("for no key update", second), "La seconde demande doit attendre le verrou du véhicule");
+        assertTrue(
+                blockedOnLock("for no key update", second), "La seconde demande doit attendre le verrou du véhicule");
 
         releaseFirst.countDown();
         first.get(10, TimeUnit.SECONDS);
@@ -303,17 +319,18 @@ class VehicleAvailabilityTest {
         jdbc.update("UPDATE reservations SET returned_at = ? WHERE id = ?", NOW, reservation);
 
         freeBetween(NOW.minusHours(1), H14)
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(car.toString(), otherCar.toString())));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(car.toString(), otherCar.toString())));
     }
 
     @Test
     void maintenanceFilterUsesStoredStatus() throws Exception {
-        mockMvc.perform(get("/api/v1/vehicles").param("status", "MAINTENANCE")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.page.totalElements").value(1))
-            .andExpect(jsonPath("$.content[0].id").value(carInMaintenance.toString()));
+        mockMvc.perform(get("/api/v1/vehicles")
+                        .param("status", "MAINTENANCE")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(carInMaintenance.toString()));
     }
 
     // Avec une plage horaire, AVAILABLE veut dire « libre sur la plage » : un véhicule dehors aujourd'hui
@@ -323,12 +340,12 @@ class VehicleAvailabilityTest {
         insertReservation(car, NOW.minusHours(1), NOW.plusHours(1));
 
         mockMvc.perform(get("/api/v1/vehicles")
-                .param("status", "AVAILABLE")
-                .param("from", H13.toString())
-                .param("to", H15.toString())
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(car.toString(), otherCar.toString())));
+                        .param("status", "AVAILABLE")
+                        .param("from", H13.toString())
+                        .param("to", H15.toString())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(car.toString(), otherCar.toString())));
     }
 
     @Test
@@ -337,53 +354,52 @@ class VehicleAvailabilityTest {
         jdbc.update("UPDATE reservations SET returned_at = ? WHERE id = ?", NOW.minusHours(1), reservation);
 
         freeBetween(NOW.plusMinutes(10), NOW.plusHours(1))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(car.toString(), otherCar.toString())));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(car.toString(), otherCar.toString())));
     }
 
     // Sans fuseau horaire, l'heure serait ambiguë : refusée
     @Test
     void periodWithoutOffsetIsRefused() throws Exception {
         mockMvc.perform(get("/api/v1/vehicles")
-                .param("from", "2030-01-01T13:00:00")
-                .param("to", "2030-01-01T15:00:00")
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isBadRequest());
+                        .param("from", "2030-01-01T13:00:00")
+                        .param("to", "2030-01-01T15:00:00")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isBadRequest());
     }
 
     // --- Outils ---
 
-    private org.springframework.test.web.servlet.ResultActions reserve(UUID vehicleId, OffsetDateTime start,
-                                                                      OffsetDateTime end) throws Exception {
+    private org.springframework.test.web.servlet.ResultActions reserve(
+            UUID vehicleId, OffsetDateTime start, OffsetDateTime end) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("vehicleId", vehicleId.toString());
         body.put("startDate", start.toString());
         body.put("endDate", end.toString());
         return mockMvc.perform(post("/api/v1/reservations")
-            .header(HttpHeaders.AUTHORIZATION, bearer(driver))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(body)));
+                .header(HttpHeaders.AUTHORIZATION, bearer(driver))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     private org.springframework.test.web.servlet.ResultActions returnVehicle(UUID reservationId) throws Exception {
         return mockMvc.perform(post("/api/v1/reservations/" + reservationId + "/return")
-            .header(HttpHeaders.AUTHORIZATION, bearer(agent))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(TestRequests.validReturnVehicleRequest())));
+                .header(HttpHeaders.AUTHORIZATION, bearer(agent))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(TestRequests.validReturnVehicleRequest())));
     }
 
     private org.springframework.test.web.servlet.ResultActions statusShownFor(UUID vehicleId) throws Exception {
-        return mockMvc.perform(get("/api/v1/vehicles/" + vehicleId)
-                .header(HttpHeaders.AUTHORIZATION, bearer(agent)))
-            .andExpect(status().isOk());
+        return mockMvc.perform(get("/api/v1/vehicles/" + vehicleId).header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                .andExpect(status().isOk());
     }
 
-    private org.springframework.test.web.servlet.ResultActions freeBetween(OffsetDateTime from,
-                                                                          OffsetDateTime to) throws Exception {
+    private org.springframework.test.web.servlet.ResultActions freeBetween(OffsetDateTime from, OffsetDateTime to)
+            throws Exception {
         return mockMvc.perform(get("/api/v1/vehicles")
-            .param("from", from.toString())
-            .param("to", to.toString())
-            .header(HttpHeaders.AUTHORIZATION, bearer(agent)));
+                .param("from", from.toString())
+                .param("to", to.toString())
+                .header(HttpHeaders.AUTHORIZATION, bearer(agent)));
     }
 
     private String bearer(User user) {
@@ -392,18 +408,29 @@ class VehicleAvailabilityTest {
 
     private UUID insertVehicle(String plate, String status) {
         return jdbc.queryForObject(
-            "INSERT INTO vehicles (tenant_id, plate_number, brand, model, mileage_km, condition, status) "
-                + "VALUES (?, ?, 'Toyota', 'Yaris', ?, 'GOOD', ?) RETURNING id",
-            UUID.class, Tenants.DEFAULT_ID, plate, MILEAGE, status);
+                "INSERT INTO vehicles (tenant_id, plate_number, brand, model, mileage_km, condition, status) "
+                        + "VALUES (?, ?, 'Toyota', 'Yaris', ?, 'GOOD', ?) RETURNING id",
+                UUID.class,
+                Tenants.DEFAULT_ID,
+                plate,
+                MILEAGE,
+                status);
     }
 
     // Réservation déjà commencée : le véhicule a été remis (il est dehors)
     private UUID insertReservation(UUID vehicleId, OffsetDateTime start, OffsetDateTime end) {
         return jdbc.queryForObject(
-            "INSERT INTO reservations (tenant_id, vehicle_id, driver_id, agent_id, start_date, end_date, "
-                + "condition_before, mileage_start, handed_over_at) VALUES (?, ?, ?, ?, ?, ?, 'GOOD', ?, ?) RETURNING id",
-            UUID.class, Tenants.DEFAULT_ID, vehicleId, driver.getId(), agent.getId(), start, end, MILEAGE,
-            start.isAfter(NOW) ? null : start);
+                "INSERT INTO reservations (tenant_id, vehicle_id, driver_id, agent_id, start_date, end_date, "
+                        + "condition_before, mileage_start, handed_over_at) VALUES (?, ?, ?, ?, ?, ?, 'GOOD', ?, ?) RETURNING id",
+                UUID.class,
+                Tenants.DEFAULT_ID,
+                vehicleId,
+                driver.getId(),
+                agent.getId(),
+                start,
+                end,
+                MILEAGE,
+                start.isAfter(NOW) ? null : start);
     }
 
     private String storedStatusOf(UUID vehicleId) {
@@ -424,8 +451,9 @@ class VehicleAvailabilityTest {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline && !request.isDone()) {
             Integer waiting = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE ?",
-                Integer.class, "%" + sqlFragment + "%");
+                    "SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE ?",
+                    Integer.class,
+                    "%" + sqlFragment + "%");
             if (waiting > 0) {
                 return true;
             }

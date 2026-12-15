@@ -10,8 +10,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.IntegrationTest;
+import app.parkyn.TestUsers;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.tenant.Tenants;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.util.List;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,17 +37,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
-
-import app.parkyn.IntegrationTest;
-import app.parkyn.TestUsers;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.tenant.Tenants;
-
 /**
  * Identifiant de requête (X-Request-Id) : présent sur toutes les réponses, jamais pris tel quel s'il est douteux,
  * et ligne de log ERROR pour chaque 4xx/5xx avec requestId, tenantId et userId dans le MDC.
@@ -48,11 +45,20 @@ import app.parkyn.tenant.Tenants;
 @IntegrationTest
 public class RequestIdTest {
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbcTemplate;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
 
     private static final String HEADER = "X-Request-Id";
     private static final String UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
@@ -81,19 +87,19 @@ public class RequestIdTest {
     @Test
     void successResponseHasRequestId() throws Exception {
         User admin = new TestUsers(userRepository, jdbcTemplate, passwordEncoder)
-            .createWithoutPassword("admin@parkyn.app", User.Role.ADMIN);
+                .createWithoutPassword("admin@parkyn.app", User.Role.ADMIN);
 
         requestId(mockMvc.perform(get("/api/v1/auth/me")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(admin)))
-            .andExpect(status().isOk()));
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(admin)))
+                .andExpect(status().isOk()));
     }
 
     @Test
     void validationErrorHasRequestId() throws Exception {
         requestId(mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstname\":\"\",\"lastname\":\"\",\"email\":\"x\",\"password\":\"x\"}"))
-            .andExpect(status().isBadRequest()));
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstname\":\"\",\"lastname\":\"\",\"email\":\"x\",\"password\":\"x\"}"))
+                .andExpect(status().isBadRequest()));
     }
 
     @Test
@@ -104,9 +110,8 @@ public class RequestIdTest {
     // 401 posé directement par JwtAuthFilter, sans passer par le point d'entrée
     @Test
     void invalidTokenResponseHasRequestId() throws Exception {
-        requestId(mockMvc.perform(get("/api/v1/auth/me")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-valid-jwt"))
-            .andExpect(status().isUnauthorized()));
+        requestId(mockMvc.perform(get("/api/v1/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-valid-jwt"))
+                .andExpect(status().isUnauthorized()));
     }
 
     // 429 posé par RateLimitFilter, avant la lecture du corps
@@ -126,24 +131,29 @@ public class RequestIdTest {
     @ValueSource(strings = {"0b8f9f0e-6c1e-4d52-9a55-3d6a1d2b7c10", "9f86d081884c7d659a2feaa0c55ad015"})
     void validClientValueIsKept(String sent) throws Exception {
         MvcResult result = mockMvc.perform(get("/api/v1/auth/me").header(HEADER, sent))
-            .andExpect(status().isUnauthorized()).andReturn();
+                .andExpect(status().isUnauthorized())
+                .andReturn();
 
         assertEquals(sent, result.getResponse().getHeader(HEADER));
     }
 
-    // Valeur trop longue, trop courte, avec retour à la ligne (injection de logs), espace, HTML, vide : un UUID à la place
+    // Valeur trop longue, trop courte, avec retour à la ligne (injection de logs), espace, HTML, vide : un UUID à la
+    // place
     @ParameterizedTest(name = "valeur douteuse n° {index} remplacée par un UUID")
-    @ValueSource(strings = {
-        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "abc",
-        "abcdefgh\r\nX-Evil: 1",
-        "abcdefgh\nINFO fake log line",
-        "has space inside",
-        "<script>alert(1)</script>",
-        ""})
+    @ValueSource(
+            strings = {
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "abc",
+                "abcdefgh\r\nX-Evil: 1",
+                "abcdefgh\nINFO fake log line",
+                "has space inside",
+                "<script>alert(1)</script>",
+                ""
+            })
     void unsafeClientValueIsReplaced(String sent) throws Exception {
         MvcResult result = mockMvc.perform(get("/api/v1/auth/me").header(HEADER, sent))
-            .andExpect(status().isUnauthorized()).andReturn();
+                .andExpect(status().isUnauthorized())
+                .andReturn();
 
         String id = result.getResponse().getHeader(HEADER);
         assertNotNull(id, "En-tête X-Request-Id absent");
@@ -162,11 +172,12 @@ public class RequestIdTest {
 
     // --- Logs ---
 
-    // Un refus est une erreur : ligne ERROR avec méthode, chemin et statut ; jamais la query string (un token pourrait s'y trouver)
+    // Un refus est une erreur : ligne ERROR avec méthode, chemin et statut ; jamais la query string (un token pourrait
+    // s'y trouver)
     @Test
     void failedRequestIsLoggedAsErrorWithoutQueryString() throws Exception {
-        String id = requestId(mockMvc.perform(get("/api/v1/auth/me?token=secret-value"))
-            .andExpect(status().isUnauthorized()));
+        String id = requestId(
+                mockMvc.perform(get("/api/v1/auth/me?token=secret-value")).andExpect(status().isUnauthorized()));
 
         assertEquals(1, logs.list.size());
         ILoggingEvent event = logs.list.get(0);
@@ -184,11 +195,11 @@ public class RequestIdTest {
     void authenticatedErrorLogCarriesTenantAndUserButNoEmail() throws Exception {
         String email = "driver@parkyn.app";
         User driver = new TestUsers(userRepository, jdbcTemplate, passwordEncoder)
-            .createWithoutPassword(email, User.Role.DRIVER);
+                .createWithoutPassword(email, User.Role.DRIVER);
 
         String id = requestId(mockMvc.perform(get("/api/v1/users")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(driver)))
-            .andExpect(status().isForbidden()));
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(driver)))
+                .andExpect(status().isForbidden()));
 
         assertEquals(1, logs.list.size());
         ILoggingEvent event = logs.list.get(0);
@@ -203,11 +214,11 @@ public class RequestIdTest {
     @Test
     void successfulRequestIsNotLoggedAsError() throws Exception {
         User admin = new TestUsers(userRepository, jdbcTemplate, passwordEncoder)
-            .createWithoutPassword("admin@parkyn.app", User.Role.ADMIN);
+                .createWithoutPassword("admin@parkyn.app", User.Role.ADMIN);
 
         requestId(mockMvc.perform(get("/api/v1/auth/me")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(admin)))
-            .andExpect(status().isOk()));
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(admin)))
+                .andExpect(status().isOk()));
 
         assertTrue(logs.list.isEmpty());
     }
@@ -216,11 +227,11 @@ public class RequestIdTest {
     @Test
     void mdcIsClearedAfterTheRequest() throws Exception {
         User driver = new TestUsers(userRepository, jdbcTemplate, passwordEncoder)
-            .createWithoutPassword("driver@parkyn.app", User.Role.DRIVER);
+                .createWithoutPassword("driver@parkyn.app", User.Role.DRIVER);
 
         requestId(mockMvc.perform(get("/api/v1/users")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(driver)))
-            .andExpect(status().isForbidden()));
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(driver)))
+                .andExpect(status().isForbidden()));
 
         for (String key : List.of("requestId", "tenantId", "userId")) {
             assertNull(MDC.get(key), key + " resté dans le MDC");
@@ -239,11 +250,11 @@ public class RequestIdTest {
 
     private ResultActions login(String ip) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
-            .with(request -> {
-                request.setRemoteAddr(ip);
-                return request;
-            })
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"unknown@example.com\",\"password\":\"" + PASSWORD + "\"}"));
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"unknown@example.com\",\"password\":\"" + PASSWORD + "\"}"));
     }
 }

@@ -7,8 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.UUID;
-
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,10 +21,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.security.JwtService;
-
 /**
  * Course sur l'email : deux requêtes passent le contrôle d'unicité en même temps, la seconde échoue sur l'index unique.
  * Classe à part : le spy change le contexte Spring, il ne doit pas toucher les autres tests.
@@ -34,11 +31,20 @@ class UserEmailRaceTest {
 
     private static final String EMAIL_TAKEN_MESSAGE = "Cette adresse email est déjà utilisée";
 
-    @Autowired MockMvc mockMvc;
-    @MockitoSpyBean UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
+    @Autowired
+    MockMvc mockMvc;
+
+    @MockitoSpyBean
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
 
     private User admin;
     private User driver;
@@ -57,17 +63,18 @@ class UserEmailRaceTest {
         doReturn(false).when(userRepository).existsByEmailInAnyTenant(anyString());
 
         mockMvc.perform(patch("/api/v1/users/" + driver.getId())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(admin))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstname\":\"Course\",\"email\":\"driver2@a.test\"}"))
-            .andExpect(status().isConflict())
-            .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstname\":\"Course\",\"email\":\"driver2@a.test\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(content().string(EMAIL_TAKEN_MESSAGE));
 
-        assertEquals("driver@a.test", jdbc.queryForObject(
-            "SELECT email FROM users WHERE id = ?", String.class, driver.getId()));
-        assertEquals("Test", jdbc.queryForObject(
-            "SELECT first_name FROM users WHERE id = ?", String.class, driver.getId()));
-        assertEquals(1, jdbc.queryForObject(
-            "SELECT COUNT(*) FROM users WHERE email = 'driver2@a.test'", Integer.class));
+        assertEquals(
+                "driver@a.test",
+                jdbc.queryForObject("SELECT email FROM users WHERE id = ?", String.class, driver.getId()));
+        assertEquals(
+                "Test", jdbc.queryForObject("SELECT first_name FROM users WHERE id = ?", String.class, driver.getId()));
+        assertEquals(
+                1, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = 'driver2@a.test'", Integer.class));
     }
 }

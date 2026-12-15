@@ -1,25 +1,14 @@
 package app.parkyn.security;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import java.util.Map;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.web.servlet.MockMvc;
 
 import app.parkyn.IntegrationTest;
 import app.parkyn.TestRequests;
@@ -31,41 +20,60 @@ import app.parkyn.dto.UserUpdateRequest;
 import app.parkyn.model.User;
 import app.parkyn.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
-@AutoConfigureMockMvc 
-@IntegrationTest 
+@AutoConfigureMockMvc
+@IntegrationTest
 public class AccountStatusTest {
 
-    @Autowired MockMvc mockMvc;
-    @Autowired ObjectMapper objectMapper;
-    @Autowired JdbcTemplate jdbcTemplate;
-    @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
 
     private TestUsers testUsers;
 
     private static final String LOGIN_EMAIL = "admin@parkyn.app";
     private static final String LOGIN_PASSWORD = "Password123!";
 
-    @BeforeEach 
+    @BeforeEach
     void setUp() {
         testUsers = new TestUsers(userRepository, jdbcTemplate, passwordEncoder);
     }
 
-
     // Login : le status "PENDING_EMAIL_VERIFICATION" empêche la connexion
-    @Test 
+    @Test
     void pendingAccountCannotLogIn() throws Exception {
         User user = testUsers.create(LOGIN_EMAIL, LOGIN_PASSWORD, User.Role.ADMIN);
         statusUpdate("PENDING_EMAIL_VERIFICATION", user.getEmail());
 
         mockMvc.perform(post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(validLoginRequest())))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string("Email ou mot de passe incorrect"));
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validLoginRequest())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Email ou mot de passe incorrect"));
     }
 
     // Login : le status "DISABLED" empêche la connexion
@@ -75,58 +83,56 @@ public class AccountStatusTest {
         statusUpdate("DISABLED", user.getEmail());
 
         mockMvc.perform(post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(validLoginRequest())))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string("Email ou mot de passe incorrect"));
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validLoginRequest())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Email ou mot de passe incorrect"));
     }
 
-
-    // Login : le status "DISABLED" empêche la connexion, mais la réponse est identique à celle d'un mot de passe incorrect
-    @Test 
+    // Login : le status "DISABLED" empêche la connexion, mais la réponse est identique à celle d'un mot de passe
+    // incorrect
+    @Test
     void statusAnswerIsIndistinguishable() throws Exception {
         User user = testUsers.create(LOGIN_EMAIL, LOGIN_PASSWORD, User.Role.ADMIN);
         statusUpdate("DISABLED", user.getEmail());
 
         mockMvc.perform(post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(validLoginRequest())))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string("Email ou mot de passe incorrect"));
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validLoginRequest())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Email ou mot de passe incorrect"));
 
         mockMvc.perform(post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new LoginRequest(LOGIN_EMAIL, "WrongPassword"))))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string("Email ou mot de passe incorrect"));
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest(LOGIN_EMAIL, "WrongPassword"))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Email ou mot de passe incorrect"));
 
         mockMvc.perform(post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new LoginRequest("unknown@parkyn.app", LOGIN_PASSWORD))))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string("Email ou mot de passe incorrect"));
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new LoginRequest("unknown@parkyn.app", LOGIN_PASSWORD))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Email ou mot de passe incorrect"));
     }
 
     // Un token JWT d'un compte désactivé est refusé par /auth/me
-    @Test 
+    @Test
     void tokenOfDisabledAccountIsRefused() throws Exception {
         User user = testUsers.create(LOGIN_EMAIL, LOGIN_PASSWORD, User.Role.ADMIN);
         String token = jwtService.generateToken(user);
 
-        mockMvc.perform(get("/api/v1/auth/me")
-            .header("Authorization", "Bearer " + token))
-            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
 
         statusUpdate("DISABLED", user.getEmail());
 
-        mockMvc.perform(get("/api/v1/auth/me")
-            .header("Authorization", "Bearer " + token))
-            .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
 
         // Le refus vient du filtre : un endpoint métier est fermé lui aussi
-        mockMvc.perform(get("/api/v1/users")
-            .header("Authorization", "Bearer " + token))
-            .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/users").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
     }
 
     // Un compte en attente de vérification n'est pas actif : son token est refusé aussi
@@ -137,9 +143,8 @@ public class AccountStatusTest {
 
         statusUpdate("PENDING_EMAIL_VERIFICATION", user.getEmail());
 
-        mockMvc.perform(get("/api/v1/users")
-            .header("Authorization", "Bearer " + token))
-            .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/users").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
     }
 
     // Le refresh token d'un compte désactivé ne donne plus de nouvel access token
@@ -151,10 +156,10 @@ public class AccountStatusTest {
         disable(user.getEmail());
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-            .with(TestRequests.csrfToken())
-            .cookie(new Cookie("refresh_token", refreshToken)))
-            .andExpect(status().isUnauthorized())
-            .andExpect(content().string("Session expirée, veuillez vous reconnecter"));
+                        .with(TestRequests.csrfToken())
+                        .cookie(new Cookie("refresh_token", refreshToken)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Session expirée, veuillez vous reconnecter"));
     }
 
     // Un conducteur en attente de vérification n'apparaît pas dans la liste des conducteurs
@@ -166,9 +171,9 @@ public class AccountStatusTest {
         pending(pending.getEmail());
 
         mockMvc.perform(get("/api/v1/users/drivers")
-            .header("Authorization", "Bearer " + jwtService.generateToken(admin)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[*].email", containsInAnyOrder("active@parkyn.app")));
+                        .header("Authorization", "Bearer " + jwtService.generateToken(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].email", containsInAnyOrder("active@parkyn.app")));
     }
 
     // Sauvegarder un compte en attente (ex. : changer le prénom) ne le rend pas actif
@@ -181,8 +186,8 @@ public class AccountStatusTest {
         loaded.setFirstName("Renamed");
         userRepository.saveAndFlush(loaded);
 
-        Map<String, Object> account = jdbcTemplate.queryForMap(
-            "SELECT status, is_active FROM users WHERE id = ?", user.getId());
+        Map<String, Object> account =
+                jdbcTemplate.queryForMap("SELECT status, is_active FROM users WHERE id = ?", user.getId());
         assertEquals("PENDING_EMAIL_VERIFICATION", account.get("status"));
         assertEquals(false, account.get("is_active"));
     }
@@ -195,65 +200,65 @@ public class AccountStatusTest {
         pending(user.getEmail());
 
         mockMvc.perform(patch("/api/v1/users/" + user.getId() + "/reactivate")
-            .header("Authorization", "Bearer " + jwtService.generateToken(admin)))
-            .andExpect(status().isNotFound());
+                        .header("Authorization", "Bearer " + jwtService.generateToken(admin)))
+                .andExpect(status().isNotFound());
 
-        assertEquals("PENDING_EMAIL_VERIFICATION", jdbcTemplate.queryForObject(
-            "SELECT status FROM users WHERE id = ?", String.class, user.getId()));
+        assertEquals(
+                "PENDING_EMAIL_VERIFICATION",
+                jdbcTemplate.queryForObject("SELECT status FROM users WHERE id = ?", String.class, user.getId()));
     }
 
     // Un ADMIN fait DELETE /users/{id} sur un conducteur
     // Attendu : En base : status = 'DISABLED' et is_active = false
-    @Test 
+    @Test
     void deactivationSetsDisabledStatus() throws Exception {
-        User admin = testUsers
-            .create(LOGIN_EMAIL, LOGIN_PASSWORD, User.Role.ADMIN);
-        User user = testUsers
-            .create("driver@parkyn.app", "Password123!", User.Role.DRIVER);
+        User admin = testUsers.create(LOGIN_EMAIL, LOGIN_PASSWORD, User.Role.ADMIN);
+        User user = testUsers.create("driver@parkyn.app", "Password123!", User.Role.DRIVER);
 
         mockMvc.perform(delete("/api/v1/users/" + user.getId())
-            .header("Authorization", "Bearer " + jwtService.generateToken(admin)))
-            .andExpect(status().isNoContent());
+                        .header("Authorization", "Bearer " + jwtService.generateToken(admin)))
+                .andExpect(status().isNoContent());
 
-        Map<String, Object> account = jdbcTemplate.queryForMap(
-            "SELECT status, is_active FROM users WHERE id = ?", user.getId());
+        Map<String, Object> account =
+                jdbcTemplate.queryForMap("SELECT status, is_active FROM users WHERE id = ?", user.getId());
         assertEquals("DISABLED", account.get("status"));
         assertEquals(false, account.get("is_active"));
     }
 
-    // Puis PATCH /users/{id}/reactivate	
+    // Puis PATCH /users/{id}/reactivate
     // Attendu : En base : status = 'ACTIVE' et is_active = true
     @Test
     void reactivationSetsActiveStatus() throws Exception {
         User admin = testUsers.create(LOGIN_EMAIL, LOGIN_PASSWORD, User.Role.ADMIN);
         User user = testUsers.create("driver@parkyn.app", "Password123!", User.Role.DRIVER);
-        
+
         disable(user.getEmail());
 
         mockMvc.perform(patch("/api/v1/users/" + user.getId() + "/reactivate")
-            .header("Authorization", "Bearer " + jwtService.generateToken(admin)))
-            .andExpect(status().isOk());
+                        .header("Authorization", "Bearer " + jwtService.generateToken(admin)))
+                .andExpect(status().isOk());
 
-        Map<String, Object> account = jdbcTemplate.queryForMap(
-            "SELECT status, is_active FROM users WHERE id = ?", user.getId());
+        Map<String, Object> account =
+                jdbcTemplate.queryForMap("SELECT status, is_active FROM users WHERE id = ?", user.getId());
         assertEquals("ACTIVE", account.get("status"));
         assertEquals(true, account.get("is_active"));
     }
 
     // POST /users par un ADMIN
     // Attendu : En base : status = 'ACTIVE'. Pour l'instant, B2 changera l'inscription
-    @Test 
+    @Test
     void createdAccountsAreActive() throws Exception {
         User admin = testUsers.create(LOGIN_EMAIL, LOGIN_PASSWORD, User.Role.ADMIN);
 
         mockMvc.perform(post("/api/v1/users")
-            .header("Authorization", "Bearer " + jwtService.generateToken(admin))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new UserRequest("Driver", "Test", "driver@parkyn.app", "Password123!", User.Role.DRIVER, true))))
-            .andExpect(status().isCreated());
+                        .header("Authorization", "Bearer " + jwtService.generateToken(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UserRequest(
+                                "Driver", "Test", "driver@parkyn.app", "Password123!", User.Role.DRIVER, true))))
+                .andExpect(status().isCreated());
 
-        Map<String, Object> account = jdbcTemplate.queryForMap(
-            "SELECT status, is_active FROM users WHERE email = ?", "driver@parkyn.app");
+        Map<String, Object> account =
+                jdbcTemplate.queryForMap("SELECT status, is_active FROM users WHERE email = ?", "driver@parkyn.app");
         assertEquals("ACTIVE", account.get("status"));
         assertEquals(true, account.get("is_active"));
     }
@@ -263,13 +268,14 @@ public class AccountStatusTest {
         User admin = testUsers.create(LOGIN_EMAIL, LOGIN_PASSWORD, User.Role.ADMIN);
 
         mockMvc.perform(post("/api/v1/users")
-            .header("Authorization", "Bearer " + jwtService.generateToken(admin))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new UserRequest("Driver", "Test", "driver@parkyn.app", "Password123!", User.Role.DRIVER, false))))
-            .andExpect(status().isCreated());
+                        .header("Authorization", "Bearer " + jwtService.generateToken(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UserRequest(
+                                "Driver", "Test", "driver@parkyn.app", "Password123!", User.Role.DRIVER, false))))
+                .andExpect(status().isCreated());
 
-        Map<String, Object> account = jdbcTemplate.queryForMap(
-            "SELECT status, is_active FROM users WHERE email = ?", "driver@parkyn.app");
+        Map<String, Object> account =
+                jdbcTemplate.queryForMap("SELECT status, is_active FROM users WHERE email = ?", "driver@parkyn.app");
         assertEquals("DISABLED", account.get("status"));
         assertEquals(false, account.get("is_active"));
     }
@@ -281,17 +287,17 @@ public class AccountStatusTest {
         User user = testUsers.create("driver@parkyn.app", "Password123!", User.Role.DRIVER);
 
         mockMvc.perform(patch("/api/v1/users/" + user.getId())
-            .header("Authorization", "Bearer " + jwtService.generateToken(admin))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new UserUpdateRequest(null, null, null, null, null, false))))
-            .andExpect(status().isOk());
+                        .header("Authorization", "Bearer " + jwtService.generateToken(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new UserUpdateRequest(null, null, null, null, null, false))))
+                .andExpect(status().isOk());
 
-        Map<String, Object> account = jdbcTemplate.queryForMap(
-            "SELECT status, is_active FROM users WHERE id = ?", user.getId());
+        Map<String, Object> account =
+                jdbcTemplate.queryForMap("SELECT status, is_active FROM users WHERE id = ?", user.getId());
         assertEquals("DISABLED", account.get("status"));
         assertEquals(false, account.get("is_active"));
     }
-
 
     // --- Aides ---
 
@@ -300,25 +306,17 @@ public class AccountStatusTest {
     }
 
     private void statusUpdate(String status, String email) {
-        jdbcTemplate.update(
-            "UPDATE users SET status = ? WHERE email = ?",
-            status,
-            email);
+        jdbcTemplate.update("UPDATE users SET status = ? WHERE email = ?", status, email);
     }
 
     // Compte désactivé tel que l'application le produit : les deux colonnes
     private void disable(String email) {
-        jdbcTemplate.update(
-            "UPDATE users SET status = 'DISABLED', is_active = false WHERE email = ?",
-            email);
+        jdbcTemplate.update("UPDATE users SET status = 'DISABLED', is_active = false WHERE email = ?", email);
     }
 
     // Compte en attente de vérification tel que l'application le produira : is_active = (status == ACTIVE)
     private void pending(String email) {
         jdbcTemplate.update(
-            "UPDATE users SET status = 'PENDING_EMAIL_VERIFICATION', is_active = false WHERE email = ?",
-            email);
+                "UPDATE users SET status = 'PENDING_EMAIL_VERIFICATION', is_active = false WHERE email = ?", email);
     }
-
-
 }

@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.parkyn.ParkynApiApplication;
+import app.parkyn.TestcontainersConfig;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -12,9 +14,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
-
-import app.parkyn.ParkynApiApplication;
-import app.parkyn.TestcontainersConfig;
 
 // Le seeder n'existe qu'avec le profil dev, et un mot de passe absent ou de mauvaise taille bloque le démarrage
 @Tag("integration")
@@ -30,10 +29,10 @@ public class DevDataSeederProfileTest {
         int beans;
         // Profil test seul : le seeder ne doit pas être créé
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(
-                ParkynApiApplication.class, TestcontainersConfig.class)
-            .profiles("test")
-            .web(WebApplicationType.SERVLET)
-            .run("--server.port=0")) {
+                        ParkynApiApplication.class, TestcontainersConfig.class)
+                .profiles("test")
+                .web(WebApplicationType.SERVLET)
+                .run("--server.port=0")) {
             beans = context.getBeanNamesForType(DevDataSeeder.class).length;
         }
 
@@ -45,8 +44,9 @@ public class DevDataSeederProfileTest {
     public void startupFailsWithoutPassword(String blankPassword) {
         Throwable failure = startWithDevProfile(blankPassword);
 
-        assertTrue(messageChainOf(failure).contains(VARIABLE),
-            "Le message d'erreur doit citer " + VARIABLE + " : " + messageChainOf(failure));
+        assertTrue(
+                messageChainOf(failure).contains(VARIABLE),
+                "Le message d'erreur doit citer " + VARIABLE + " : " + messageChainOf(failure));
     }
 
     @ParameterizedTest
@@ -57,8 +57,7 @@ public class DevDataSeederProfileTest {
         Throwable failure = startWithDevProfile(password);
 
         String messages = messageChainOf(failure);
-        assertTrue(messages.contains(VARIABLE),
-            "Le message d'erreur doit citer " + VARIABLE + " : " + messages);
+        assertTrue(messages.contains(VARIABLE), "Le message d'erreur doit citer " + VARIABLE + " : " + messages);
         assertFalse(messages.contains(password), "Le message d'erreur ne doit jamais contenir le mot de passe");
     }
 
@@ -67,11 +66,11 @@ public class DevDataSeederProfileTest {
         return assertThrows(Throwable.class, () -> {
             // Si le démarrage réussit à tort, on referme le contexte avant que l'assertion échoue
             try (ConfigurableApplicationContext context = new SpringApplicationBuilder(
-                    ParkynApiApplication.class, TestcontainersConfig.class)
-                .profiles("test", "dev")
-                .web(WebApplicationType.SERVLET)
-                // Arguments de ligne de commande : priorité sur application.properties
-                .run("--server.port=0", PROPERTY + password)) {
+                            ParkynApiApplication.class, TestcontainersConfig.class)
+                    .profiles("test", "dev")
+                    .web(WebApplicationType.SERVLET)
+                    // Arguments de ligne de commande : priorité sur application.properties
+                    .run("--server.port=0", PROPERTY + password)) {
                 // Rien à faire : on ne veut pas arriver ici
             }
         });

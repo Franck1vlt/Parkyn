@@ -6,12 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.IntegrationTest;
+import app.parkyn.TestRequests;
+import app.parkyn.TestUsers;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,21 +28,21 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import app.parkyn.IntegrationTest;
-import app.parkyn.TestRequests;
-import app.parkyn.TestUsers;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import jakarta.servlet.http.Cookie;
-
 @AutoConfigureMockMvc
 @IntegrationTest
 public class UserSessionTest {
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbcTemplate;
-    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     private static final String EMAIL = "test@parkyn.app";
     private static final String PASSWORD = "Password123!";
@@ -63,8 +68,7 @@ public class UserSessionTest {
 
         assertEquals(1, sessionCount(EMAIL));
         String storedHash = jdbcTemplate.queryForObject(
-            "SELECT refresh_token_hash FROM user_sessions WHERE user_id = ?",
-            String.class, userId(EMAIL));
+                "SELECT refresh_token_hash FROM user_sessions WHERE user_id = ?", String.class, userId(EMAIL));
 
         // Le token n'est jamais stocké tel quel, seulement son empreinte SHA-256
         assertNotEquals(refreshCookie.getValue(), storedHash);
@@ -78,7 +82,7 @@ public class UserSessionTest {
         loginFrom(longUserAgent, PROXY_IP, CLIENT_IP);
 
         String stored = jdbcTemplate.queryForObject(
-            "SELECT user_agent FROM user_sessions WHERE user_id = ?", String.class, userId(EMAIL));
+                "SELECT user_agent FROM user_sessions WHERE user_id = ?", String.class, userId(EMAIL));
         assertEquals(longUserAgent.substring(0, 255), stored);
     }
 
@@ -87,8 +91,8 @@ public class UserSessionTest {
         loginFrom(USER_AGENT, PROXY_IP, CLIENT_IP);
 
         assertEquals(1, sessionCount(EMAIL));
-        Map<String, Object> session = jdbcTemplate.queryForMap(
-            "SELECT user_agent, ip FROM user_sessions WHERE user_id = ?", userId(EMAIL));
+        Map<String, Object> session =
+                jdbcTemplate.queryForMap("SELECT user_agent, ip FROM user_sessions WHERE user_id = ?", userId(EMAIL));
 
         assertEquals(USER_AGENT, session.get("user_agent"));
         // IP lue par ClientIpResolver (X-Real-IP), pas l'adresse du proxy
@@ -106,7 +110,7 @@ public class UserSessionTest {
 
         assertEquals(1, sessionCount(emailB));
         UUID sessionTenant = jdbcTemplate.queryForObject(
-            "SELECT tenant_id FROM user_sessions WHERE user_id = ?", UUID.class, userId(emailB));
+                "SELECT tenant_id FROM user_sessions WHERE user_id = ?", UUID.class, userId(emailB));
 
         assertEquals(TENANT_B, sessionTenant);
     }
@@ -187,9 +191,9 @@ public class UserSessionTest {
 
         // created_at reculé aussi : la contrainte chk_user_sessions_dates impose expires_at > created_at
         int updated = jdbcTemplate.update(
-            "UPDATE user_sessions SET created_at = NOW() - INTERVAL '2 hours', "
-                + "expires_at = NOW() - INTERVAL '1 hour' WHERE refresh_token_hash = ?",
-            sha256Hex(refreshCookie.getValue()));
+                "UPDATE user_sessions SET created_at = NOW() - INTERVAL '2 hours', "
+                        + "expires_at = NOW() - INTERVAL '1 hour' WHERE refresh_token_hash = ?",
+                sha256Hex(refreshCookie.getValue()));
         assertEquals(1, updated, "Session introuvable pour ce token");
 
         refresh(refreshCookie).andExpect(status().isUnauthorized());
@@ -217,25 +221,24 @@ public class UserSessionTest {
 
     private ResultActions loginFrom(String userAgent, String proxyIp, String clientIp) throws Exception {
         return mockMvc.perform(loginRequest(EMAIL)
-                .header("User-Agent", userAgent)
-                .header("X-Real-IP", clientIp)
-                .with(request -> {
-                    request.setRemoteAddr(proxyIp);
-                    return request;
-                }))
-            .andExpect(status().isOk());
+                        .header("User-Agent", userAgent)
+                        .header("X-Real-IP", clientIp)
+                        .with(request -> {
+                            request.setRemoteAddr(proxyIp);
+                            return request;
+                        }))
+                .andExpect(status().isOk());
     }
 
     private MockHttpServletRequestBuilder loginRequest(String email) {
         return post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
     }
 
     private ResultActions refresh(Cookie refreshCookie) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/refresh")
-            .with(TestRequests.csrfToken())
-            .cookie(refreshCookie));
+        return mockMvc.perform(
+                post("/api/v1/auth/refresh").with(TestRequests.csrfToken()).cookie(refreshCookie));
     }
 
     private Cookie refreshCookieOf(ResultActions result) {
@@ -251,42 +254,49 @@ public class UserSessionTest {
 
     private int sessionCount(String email) {
         return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user_sessions WHERE user_id = ?", Integer.class, userId(email));
+                "SELECT COUNT(*) FROM user_sessions WHERE user_id = ?", Integer.class, userId(email));
     }
 
     private int revokedCount(Cookie refreshCookie) throws Exception {
         return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user_sessions WHERE refresh_token_hash = ? AND revoked_at IS NOT NULL",
-            Integer.class, sha256Hex(refreshCookie.getValue()));
+                "SELECT COUNT(*) FROM user_sessions WHERE refresh_token_hash = ? AND revoked_at IS NOT NULL",
+                Integer.class,
+                sha256Hex(refreshCookie.getValue()));
     }
 
     private UUID familyOf(Cookie refreshCookie) throws Exception {
-        assertEquals(1, jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user_sessions WHERE refresh_token_hash = ?",
-            Integer.class, sha256Hex(refreshCookie.getValue())), "Session introuvable pour ce token");
+        assertEquals(
+                1,
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM user_sessions WHERE refresh_token_hash = ?",
+                        Integer.class,
+                        sha256Hex(refreshCookie.getValue())),
+                "Session introuvable pour ce token");
         return jdbcTemplate.queryForObject(
-            "SELECT family_id FROM user_sessions WHERE refresh_token_hash = ?",
-            UUID.class, sha256Hex(refreshCookie.getValue()));
+                "SELECT family_id FROM user_sessions WHERE refresh_token_hash = ?",
+                UUID.class,
+                sha256Hex(refreshCookie.getValue()));
     }
 
     private int activeSessionsInFamily(Cookie refreshCookie) throws Exception {
         return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user_sessions WHERE family_id = ? AND revoked_at IS NULL",
-            Integer.class, familyOf(refreshCookie));
+                "SELECT COUNT(*) FROM user_sessions WHERE family_id = ? AND revoked_at IS NULL",
+                Integer.class,
+                familyOf(refreshCookie));
     }
 
     private void ageRevocation(Cookie refreshCookie, int secondsAgo) throws Exception {
         int updated = jdbcTemplate.update(
-            "UPDATE user_sessions SET revoked_at = NOW() - (? * INTERVAL '1 second') "
-                + "WHERE refresh_token_hash = ? AND revoked_at IS NOT NULL",
-            secondsAgo, sha256Hex(refreshCookie.getValue()));
+                "UPDATE user_sessions SET revoked_at = NOW() - (? * INTERVAL '1 second') "
+                        + "WHERE refresh_token_hash = ? AND revoked_at IS NOT NULL",
+                secondsAgo,
+                sha256Hex(refreshCookie.getValue()));
         assertEquals(1, updated, "Session révoquée introuvable pour ce token");
     }
 
     // Calcul indépendant du code de production : le test vérifie le contrat (SHA-256 en hexadécimal)
     private static String sha256Hex(String value) throws Exception {
-        byte[] digest = MessageDigest.getInstance("SHA-256")
-            .digest(value.getBytes(StandardCharsets.UTF_8));
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(digest);
     }
 }

@@ -11,10 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.IntegrationTest;
+import app.parkyn.TestUsers;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.service.PermissionService;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,12 +29,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import app.parkyn.IntegrationTest;
-import app.parkyn.TestUsers;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.service.PermissionService;
 
 /**
  * Un rôle ne donne ses permissions que s'il est système (sans tenant) ou du même tenant que l'utilisateur.
@@ -43,31 +41,46 @@ class RolePermissionTenantTest {
     private static final UUID TENANT_B = UUID.fromString("00000000-0000-0000-0000-00000000000b");
     // Phrase écrite en littéral : le test ne dépend pas de la constante de production
     private static final String LAST_ADMIN_MESSAGE =
-        "Impossible : l'entreprise doit garder au moins un administrateur actif";
+            "Impossible : l'entreprise doit garder au moins un administrateur actif";
 
     // Codes du seed pour le rôle système DRIVER
     private static final Set<String> DRIVER_PERMISSIONS = Set.of(
-        "vehicle:read",
-        "reservation:read:own",
-        "reservation:create:own",
-        "reservation:update:own",
-        "reservation:cancel:own",
-        "user:read:own",
-        "notification:read:own");
+            "vehicle:read",
+            "reservation:read:own",
+            "reservation:create:own",
+            "reservation:update:own",
+            "reservation:cancel:own",
+            "user:read:own",
+            "notification:read:own");
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
-    @Autowired PermissionService permissionService;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
+
+    @Autowired
+    PermissionService permissionService;
 
     private TestUsers testUsersA;
 
     @BeforeEach
     void setUp() {
-        jdbc.update("INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
-            TENANT_A, "Entreprise A", TENANT_B, "Entreprise B");
+        jdbc.update(
+                "INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
+                TENANT_A,
+                "Entreprise A",
+                TENANT_B,
+                "Entreprise B");
         testUsersA = new TestUsers(userRepository, jdbc, passwordEncoder).inTenant(TENANT_A);
     }
 
@@ -90,8 +103,8 @@ class RolePermissionTenantTest {
         giveRole(driver.getId(), createTenantRole(TENANT_B, "FLEET_VIEWER", "dashboard:read:all"));
 
         getAs(driver, "/api/v1/auth/me")
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.permissions", not(hasItem("dashboard:read:all"))));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions", not(hasItem("dashboard:read:all"))));
     }
 
     @Test
@@ -118,8 +131,8 @@ class RolePermissionTenantTest {
         giveRole(driver.getId(), createTenantRole(TENANT_A, "FLEET_VIEWER", "dashboard:read:all"));
 
         getAs(driver, "/api/v1/auth/me")
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.permissions", hasItem("dashboard:read:all")));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions", hasItem("dashboard:read:all")));
         getAs(driver, "/api/v1/dashboard").andExpect(status().isOk());
     }
 
@@ -146,8 +159,8 @@ class RolePermissionTenantTest {
         giveRole(impostor.getId(), createTenantRole(TENANT_B, "FOREIGN_ADMIN", "roles:manage"));
 
         patchAs(admin, admin.getId(), "{\"role\":\"DRIVER\"}")
-            .andExpect(status().isConflict())
-            .andExpect(content().string(LAST_ADMIN_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(LAST_ADMIN_MESSAGE));
 
         assertEquals(List.of("ADMIN"), roleNamesOf(admin.getId()));
     }
@@ -160,10 +173,10 @@ class RolePermissionTenantTest {
         giveRole(other.getId(), createTenantRole(TENANT_A, "ADMIN", "dashboard:read:all"));
 
         patchAs(admin, admin.getId(), "{\"role\":\"ADMIN\",\"firstname\":\"X\"}")
-            .andExpect(status().isOk());
+                .andExpect(status().isOk());
         patchAs(admin, admin.getId(), "{\"role\":\"DRIVER\"}")
-            .andExpect(status().isConflict())
-            .andExpect(content().string(LAST_ADMIN_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(LAST_ADMIN_MESSAGE));
 
         assertEquals(List.of("ADMIN"), roleNamesOf(admin.getId()));
     }
@@ -171,25 +184,25 @@ class RolePermissionTenantTest {
     // --- Outils ---
 
     private ResultActions getAs(User user, String url) throws Exception {
-        return mockMvc.perform(get(url)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(user))
-            .accept(MediaType.APPLICATION_JSON));
+        return mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(user))
+                .accept(MediaType.APPLICATION_JSON));
     }
 
     private ResultActions patchAs(User actor, UUID userId, String json) throws Exception {
         return mockMvc.perform(patch("/api/v1/users/" + userId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(json));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
     }
 
     // Crée un rôle propre au tenant et lui attache une permission du catalogue
     private UUID createTenantRole(UUID tenantId, String name, String permissionCode) {
         UUID roleId = jdbc.queryForObject(
-            "INSERT INTO roles (tenant_id, name) VALUES (?, ?) RETURNING id", UUID.class, tenantId, name);
+                "INSERT INTO roles (tenant_id, name) VALUES (?, ?) RETURNING id", UUID.class, tenantId, name);
         jdbc.update(
-            "INSERT INTO role_permissions (role_id, permission_id) SELECT ?, id FROM permissions WHERE code = ?",
-            roleId, permissionCode);
+                "INSERT INTO role_permissions (role_id, permission_id) SELECT ?, id FROM permissions WHERE code = ?",
+                roleId,
+                permissionCode);
         return roleId;
     }
 
@@ -199,7 +212,8 @@ class RolePermissionTenantTest {
 
     private List<String> roleNamesOf(UUID userId) {
         return jdbc.queryForList(
-            "SELECT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ? ORDER BY r.name",
-            String.class, userId);
+                "SELECT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ? ORDER BY r.name",
+                String.class,
+                userId);
     }
 }

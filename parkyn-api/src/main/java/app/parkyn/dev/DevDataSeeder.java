@@ -1,22 +1,5 @@
 package app.parkyn.dev;
 
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Profile;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-
 import app.parkyn.model.Reservation;
 import app.parkyn.model.Reservation.Condition;
 import app.parkyn.model.User;
@@ -28,6 +11,21 @@ import app.parkyn.repository.UserRepository;
 import app.parkyn.repository.VehicleRepository;
 import app.parkyn.service.RoleAssignmentService;
 import app.parkyn.tenant.TenantContext;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Jeu de données de développement : deux entreprises avec un admin, un agent, un conducteur,
@@ -42,23 +40,29 @@ public class DevDataSeeder implements CommandLineRunner {
     private static final int MIN_PASSWORD_LENGTH = 12;
     private static final int MAX_PASSWORD_LENGTH = 128;
 
-    private record VehicleSeed(String plate, String brand, String model, int year, int mileage, VehicleStatus status) {
-    }
+    private record VehicleSeed(String plate, String brand, String model, int year, int mileage, VehicleStatus status) {}
 
-    private record TenantSeed(UUID id, String name, String domain, List<VehicleSeed> vehicles) {
-    }
+    private record TenantSeed(UUID id, String name, String domain, List<VehicleSeed> vehicles) {}
 
     // Les véhicules disponibles passent avant celui en maintenance : les réservations utilisent les premiers
     private static final List<TenantSeed> TENANTS = List.of(
-        new TenantSeed(UUID.fromString("00000000-0000-0000-0000-000000000d01"), "Parkyn Rent", "rent.parkyn.test", List.of(
-            new VehicleSeed("RE-101-NT", "Renault", "Clio", 2022, 24000, VehicleStatus.AVAILABLE),
-            new VehicleSeed("RE-102-NT", "Peugeot", "208", 2023, 12000, VehicleStatus.AVAILABLE),
-            new VehicleSeed("RE-103-NT", "Citroen", "C3", 2021, 41000, VehicleStatus.AVAILABLE),
-            new VehicleSeed("RE-104-NT", "Toyota", "Yaris", 2020, 68000, VehicleStatus.MAINTENANCE))),
-        new TenantSeed(UUID.fromString("00000000-0000-0000-0000-000000000d02"), "Parkyn Logistics", "logistics.parkyn.test", List.of(
-            new VehicleSeed("LG-201-TC", "Renault", "Master", 2022, 55000, VehicleStatus.AVAILABLE),
-            new VehicleSeed("LG-202-TC", "Peugeot", "Boxer", 2021, 73000, VehicleStatus.AVAILABLE),
-            new VehicleSeed("LG-203-TC", "Ford", "Transit", 2019, 120000, VehicleStatus.MAINTENANCE))));
+            new TenantSeed(
+                    UUID.fromString("00000000-0000-0000-0000-000000000d01"),
+                    "Parkyn Rent",
+                    "rent.parkyn.test",
+                    List.of(
+                            new VehicleSeed("RE-101-NT", "Renault", "Clio", 2022, 24000, VehicleStatus.AVAILABLE),
+                            new VehicleSeed("RE-102-NT", "Peugeot", "208", 2023, 12000, VehicleStatus.AVAILABLE),
+                            new VehicleSeed("RE-103-NT", "Citroen", "C3", 2021, 41000, VehicleStatus.AVAILABLE),
+                            new VehicleSeed("RE-104-NT", "Toyota", "Yaris", 2020, 68000, VehicleStatus.MAINTENANCE))),
+            new TenantSeed(
+                    UUID.fromString("00000000-0000-0000-0000-000000000d02"),
+                    "Parkyn Logistics",
+                    "logistics.parkyn.test",
+                    List.of(
+                            new VehicleSeed("LG-201-TC", "Renault", "Master", 2022, 55000, VehicleStatus.AVAILABLE),
+                            new VehicleSeed("LG-202-TC", "Peugeot", "Boxer", 2021, 73000, VehicleStatus.AVAILABLE),
+                            new VehicleSeed("LG-203-TC", "Ford", "Transit", 2019, 120000, VehicleStatus.MAINTENANCE))));
 
     private final String password;
     private final JdbcClient jdbcClient;
@@ -69,14 +73,15 @@ public class DevDataSeeder implements CommandLineRunner {
     private final RoleAssignmentService roleAssignmentService;
     private final TransactionTemplate transaction;
 
-    public DevDataSeeder(@Value("${parkyn.dev-seed.password:}") String password,
-                         JdbcClient jdbcClient,
-                         PasswordEncoder passwordEncoder,
-                         UserRepository userRepository,
-                         VehicleRepository vehicleRepository,
-                         ReservationRepository reservationRepository,
-                         RoleAssignmentService roleAssignmentService,
-                         PlatformTransactionManager transactionManager) {
+    public DevDataSeeder(
+            @Value("${parkyn.dev-seed.password:}") String password,
+            JdbcClient jdbcClient,
+            PasswordEncoder passwordEncoder,
+            UserRepository userRepository,
+            VehicleRepository vehicleRepository,
+            ReservationRepository reservationRepository,
+            RoleAssignmentService roleAssignmentService,
+            PlatformTransactionManager transactionManager) {
         // Vérifié en premier : un mot de passe invalide bloque le démarrage avant tout accès à la base
         requireValidPassword(password);
         this.password = password;
@@ -93,11 +98,10 @@ public class DevDataSeeder implements CommandLineRunner {
     private static void requireValidPassword(String candidate) {
         if (candidate == null || candidate.isBlank()) {
             throw new IllegalStateException(
-                "Profil dev : la variable DEV_SEED_PASSWORD est absente ou vide (12 à 128 caractères attendus).");
+                    "Profil dev : la variable DEV_SEED_PASSWORD est absente ou vide (12 à 128 caractères attendus).");
         }
         if (candidate.length() < MIN_PASSWORD_LENGTH || candidate.length() > MAX_PASSWORD_LENGTH) {
-            throw new IllegalStateException(
-                "Profil dev : DEV_SEED_PASSWORD doit contenir entre 12 et 128 caractères.");
+            throw new IllegalStateException("Profil dev : DEV_SEED_PASSWORD doit contenir entre 12 et 128 caractères.");
         }
     }
 
@@ -116,10 +120,11 @@ public class DevDataSeeder implements CommandLineRunner {
             return;
         }
 
-        jdbcClient.sql("INSERT INTO tenants (id, name) VALUES (:id, :name) ON CONFLICT (id) DO NOTHING")
-            .param("id", tenant.id())
-            .param("name", tenant.name())
-            .update();
+        jdbcClient
+                .sql("INSERT INTO tenants (id, name) VALUES (:id, :name) ON CONFLICT (id) DO NOTHING")
+                .param("id", tenant.id())
+                .param("name", tenant.name())
+                .update();
 
         User admin = createUser(tenant, "admin", "Admin", User.Role.ADMIN);
         User agent = createUser(tenant, "agent", "Agent", User.Role.AGENT);
@@ -193,7 +198,8 @@ public class DevDataSeeder implements CommandLineRunner {
         reservationRepository.saveAll(List.of(returned, inProgress, cancelled, upcoming));
     }
 
-    private Reservation reservation(Vehicle vehicle, User driver, User agent, OffsetDateTime start, OffsetDateTime end) {
+    private Reservation reservation(
+            Vehicle vehicle, User driver, User agent, OffsetDateTime start, OffsetDateTime end) {
         Reservation reservation = new Reservation();
         reservation.setVehicle(vehicle);
         reservation.setDriver(driver);

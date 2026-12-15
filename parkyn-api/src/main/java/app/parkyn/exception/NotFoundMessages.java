@@ -12,6 +12,5 @@ public final class NotFoundMessages {
     public static final String NOTIFICATION = "Notification introuvable";
     public static final String SESSION = "Session introuvable";
 
-    private NotFoundMessages() {
-    }
+    private NotFoundMessages() {}
 }

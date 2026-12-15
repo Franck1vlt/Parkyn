@@ -11,11 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.dto.LoginRequest;
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,11 +31,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import app.parkyn.dto.LoginRequest;
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.security.JwtService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -47,12 +45,23 @@ class UserCreatePasswordTest {
     private static final String VALID_PASSWORD = "Password123!";
     private static final String NEW_EMAIL = "new.user@parkyn.app";
 
-    @Autowired MockMvc mockMvc;
-    @Autowired ObjectMapper objectMapper;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
 
     private User admin;
     private User driver;
@@ -69,9 +78,9 @@ class UserCreatePasswordTest {
     @Test
     void passwordOf11CharsIsRejected() throws Exception {
         createAs(admin, "a".repeat(11))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors", aMapWithSize(1)))
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors", aMapWithSize(1)))
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(0, countUsersWithEmail(NEW_EMAIL));
     }
@@ -79,9 +88,9 @@ class UserCreatePasswordTest {
     @Test
     void passwordOf129CharsIsRejected() throws Exception {
         createAs(admin, "a".repeat(129))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors", aMapWithSize(1)))
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors", aMapWithSize(1)))
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(0, countUsersWithEmail(NEW_EMAIL));
     }
@@ -112,24 +121,29 @@ class UserCreatePasswordTest {
     @ValueSource(strings = {"", "aaaaaaaaaaa"})
     void emptyPasswordMessagesMatchRegistration(String password) throws Exception {
         List<String> registrationMessages = passwordMessages(registerWith(password)
-            .andExpect(status().isBadRequest())
-            .andReturn().getResponse().getContentAsString());
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
         assertFalse(registrationMessages.isEmpty());
 
         List<String> createMessages = passwordMessages(createAs(admin, password)
-            .andExpect(status().isBadRequest())
-            .andReturn().getResponse().getContentAsString());
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
 
-        assertTrue(createMessages.containsAll(registrationMessages),
-            "POST /users doit contenir " + registrationMessages + " mais renvoie " + createMessages);
+        assertTrue(
+                createMessages.containsAll(registrationMessages),
+                "POST /users doit contenir " + registrationMessages + " mais renvoie " + createMessages);
         assertEquals(0, countUsersWithEmail(NEW_EMAIL));
     }
 
     @Test
     void twelveSpacesAreRejected() throws Exception {
         createAs(admin, " ".repeat(12))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(0, countUsersWithEmail(NEW_EMAIL));
     }
@@ -146,8 +160,8 @@ class UserCreatePasswordTest {
         }
 
         sendCreate(admin, body)
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(0, countUsersWithEmail(NEW_EMAIL));
     }
@@ -159,18 +173,18 @@ class UserCreatePasswordTest {
         String distinctive = "Zq7!Xk2#Wp9";
 
         createAs(admin, distinctive)
-            .andExpect(status().isBadRequest())
-            .andExpect(content().string(not(containsString(distinctive))));
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(not(containsString(distinctive))));
     }
 
     @Test
     void createdUserResponseDoesNotContainPassword() throws Exception {
         createAs(admin, VALID_PASSWORD)
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.email").value(NEW_EMAIL))
-            .andExpect(jsonPath("$.password").doesNotExist())
-            .andExpect(content().string(not(containsString(VALID_PASSWORD))))
-            .andExpect(content().string(not(containsString("argon2"))));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value(NEW_EMAIL))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(content().string(not(containsString(VALID_PASSWORD))))
+                .andExpect(content().string(not(containsString("argon2"))));
     }
 
     // --- Ordre validation / permission ---
@@ -179,8 +193,8 @@ class UserCreatePasswordTest {
     @Test
     void missingPermissionWithInvalidPasswordGives400BeforeForbidden() throws Exception {
         createAs(driver, "a".repeat(11))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.password").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").isNotEmpty());
 
         assertEquals(0, countUsersWithEmail(NEW_EMAIL));
     }
@@ -210,11 +224,11 @@ class UserCreatePasswordTest {
         return sendCreate(actor, validBody(password));
     }
 
-    private ResultActions sendCreate(User actor,Map<String, Object> body) throws Exception {
+    private ResultActions sendCreate(User actor, Map<String, Object> body) throws Exception {
         return mockMvc.perform(post("/api/v1/users")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(body)));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     // Inscription publique avec un mot de passe invalide : la validation répond avant tout effet
@@ -225,20 +239,21 @@ class UserCreatePasswordTest {
         body.put("email", "register@parkyn.app");
         body.put("password", password);
         return mockMvc.perform(post("/api/v1/auth/register")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(body)));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     private ResultActions loginWith(String email, String password) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new LoginRequest(email, password)))
-            .accept(MediaType.APPLICATION_JSON));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest(email, password)))
+                .accept(MediaType.APPLICATION_JSON));
     }
 
     private List<String> passwordMessages(String responseBody) {
         List<String> messages = new ArrayList<>();
-        for (JsonNode message : objectMapper.readTree(responseBody).path("errors").path("password")) {
+        for (JsonNode message :
+                objectMapper.readTree(responseBody).path("errors").path("password")) {
             messages.add(message.asString());
         }
         return messages;

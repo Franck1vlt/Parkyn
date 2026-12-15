@@ -7,11 +7,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.parkyn.model.User;
+import app.parkyn.repository.UserRepository;
+import app.parkyn.security.JwtService;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,10 +23,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-
-import app.parkyn.model.User;
-import app.parkyn.repository.UserRepository;
-import app.parkyn.security.JwtService;
 
 /**
  * Suppression d'un véhicule : refusée (409) tant qu'une réservation ni retournée ni annulée existe.
@@ -40,13 +38,22 @@ class VehicleDeletionTest {
     private static final int MILEAGE = 50000;
     // Phrase écrite en littéral : le test ne dépend pas de la constante de production
     private static final String CONFLICT_MESSAGE =
-        "Ce véhicule a des réservations à venir ou en cours : annulez-les avant de le supprimer";
+            "Ce véhicule a des réservations à venir ou en cours : annulez-les avant de le supprimer";
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PasswordEncoder passwordEncoder;
-    @Autowired JwtService jwtService;
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JwtService jwtService;
 
     private User adminA;
     private User agentA;
@@ -58,8 +65,12 @@ class VehicleDeletionTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.update("INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
-            TENANT_A, "Entreprise A", TENANT_B, "Entreprise B");
+        jdbc.update(
+                "INSERT INTO tenants (id, name) VALUES (?, ?), (?, ?)",
+                TENANT_A,
+                "Entreprise A",
+                TENANT_B,
+                "Entreprise B");
         TestUsers testUsers = new TestUsers(userRepository, jdbc, passwordEncoder);
         TestUsers testUsersA = testUsers.inTenant(TENANT_A);
         TestUsers testUsersB = testUsers.inTenant(TENANT_B);
@@ -80,8 +91,8 @@ class VehicleDeletionTest {
         UUID reservation = insertA(T0.plusDays(5), T0.plusDays(6), null, null, null);
 
         deleteAs(adminA, vehicleA)
-            .andExpect(status().isConflict())
-            .andExpect(content().string(CONFLICT_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(CONFLICT_MESSAGE));
 
         assertNull(deletedAtOf(vehicleA));
         assertEquals(1, countReservationsOf(vehicleA));
@@ -94,8 +105,8 @@ class VehicleDeletionTest {
         insertA(T0.minusHours(2), T0.plusHours(2), null, null, null);
 
         deleteAs(adminA, vehicleA)
-            .andExpect(status().isConflict())
-            .andExpect(content().string(CONFLICT_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(CONFLICT_MESSAGE));
 
         assertNull(deletedAtOf(vehicleA));
     }
@@ -106,8 +117,8 @@ class VehicleDeletionTest {
         insertA(T0.minusDays(3), T0.minusDays(1), T0.minusDays(3), null, null);
 
         deleteAs(adminA, vehicleA)
-            .andExpect(status().isConflict())
-            .andExpect(content().string(CONFLICT_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(CONFLICT_MESSAGE));
 
         assertNull(deletedAtOf(vehicleA));
     }
@@ -119,8 +130,8 @@ class VehicleDeletionTest {
         insertA(T0.minusDays(1), T0.plusDays(1), null, null, null);
 
         deleteAs(adminA, vehicleA)
-            .andExpect(status().isConflict())
-            .andExpect(content().string(CONFLICT_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(CONFLICT_MESSAGE));
 
         assertNull(deletedAtOf(vehicleA));
         assertEquals(2, countReservationsOf(vehicleA));
@@ -132,8 +143,8 @@ class VehicleDeletionTest {
         insertA(T0.plusDays(5), T0.plusDays(6), null, null, null);
 
         deleteAs(adminA, vehicleA)
-            .andExpect(status().isConflict())
-            .andExpect(content().string(CONFLICT_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(CONFLICT_MESSAGE));
 
         assertNull(deletedAtOf(vehicleA));
         assertEquals(2, countReservationsOf(vehicleA));
@@ -171,21 +182,26 @@ class VehicleDeletionTest {
     void otherTenantVehicleWithReservationAnswersNotFound() throws Exception {
         UUID reservation = insertA(T0.plusDays(5), T0.plusDays(6), null, null, null);
 
-        MvcResult unknown = deleteAs(adminB, UUID.randomUUID()).andExpect(status().isNotFound()).andReturn();
-        MvcResult otherTenant = deleteAs(adminB, vehicleA).andExpect(status().isNotFound()).andReturn();
+        MvcResult unknown = deleteAs(adminB, UUID.randomUUID())
+                .andExpect(status().isNotFound())
+                .andReturn();
+        MvcResult otherTenant =
+                deleteAs(adminB, vehicleA).andExpect(status().isNotFound()).andReturn();
 
-        assertEquals(unknown.getResponse().getContentAsString(), otherTenant.getResponse().getContentAsString());
+        assertEquals(
+                unknown.getResponse().getContentAsString(),
+                otherTenant.getResponse().getContentAsString());
         assertNull(deletedAtOf(vehicleA));
         assertEquals(1, countById(reservation));
-        assertNull(jdbc.queryForObject("SELECT cancelled_at FROM reservations WHERE id = ?",
-            OffsetDateTime.class, reservation));
+        assertNull(jdbc.queryForObject(
+                "SELECT cancelled_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservation));
     }
 
     @Test
     void reservationOfOtherTenantDoesNotBlockDeletion() throws Exception {
         // Ligne incohérente du tenant B sur le véhicule de A (la base ne l'interdit pas : pas de clé composite)
-        UUID reservationB = insertReservation(TENANT_B, vehicleA, driverB, agentB,
-            T0.plusDays(5), T0.plusDays(6), null, null, null);
+        UUID reservationB = insertReservation(
+                TENANT_B, vehicleA, driverB, agentB, T0.plusDays(5), T0.plusDays(6), null, null, null);
 
         deleteAs(adminA, vehicleA).andExpect(status().isNoContent());
 
@@ -205,8 +221,8 @@ class VehicleDeletionTest {
         insertA(T0.plusDays(8), T0.plusDays(9), null, null, null);
 
         deleteAs(adminA, vehicleA)
-            .andExpect(status().isConflict())
-            .andExpect(content().string(CONFLICT_MESSAGE));
+                .andExpect(status().isConflict())
+                .andExpect(content().string(CONFLICT_MESSAGE));
 
         assertNull(deletedAtOf(vehicleA));
         assertEquals(2, countReservationsOf(vehicleA));
@@ -216,8 +232,8 @@ class VehicleDeletionTest {
     void reservationOfOtherTenantDoesNotBlockDeletionInReverse() throws Exception {
         // Sens inverse : véhicule de B, réservation portant le tenant A
         UUID vehicleB = insertVehicle(TENANT_B, "BB-222-BB");
-        UUID reservationA = insertReservation(TENANT_A, vehicleB, driverA, agentA,
-            T0.plusDays(5), T0.plusDays(6), null, null, null);
+        UUID reservationA = insertReservation(
+                TENANT_A, vehicleB, driverA, agentA, T0.plusDays(5), T0.plusDays(6), null, null, null);
 
         deleteAs(adminB, vehicleB).andExpect(status().isNoContent());
 
@@ -244,31 +260,55 @@ class VehicleDeletionTest {
 
     private org.springframework.test.web.servlet.ResultActions deleteAs(User actor, UUID vehicleId) throws Exception {
         return mockMvc.perform(delete("/api/v1/vehicles/" + vehicleId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor)));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(actor)));
     }
 
     private UUID insertVehicle(UUID tenantId, String plate) {
         return jdbc.queryForObject(
-            "INSERT INTO vehicles (tenant_id, plate_number, brand, model, mileage_km, condition, status) "
-                + "VALUES (?, ?, 'Toyota', 'Yaris', ?, 'GOOD', 'AVAILABLE') RETURNING id",
-            UUID.class, tenantId, plate, MILEAGE);
+                "INSERT INTO vehicles (tenant_id, plate_number, brand, model, mileage_km, condition, status) "
+                        + "VALUES (?, ?, 'Toyota', 'Yaris', ?, 'GOOD', 'AVAILABLE') RETURNING id",
+                UUID.class,
+                tenantId,
+                plate,
+                MILEAGE);
     }
 
     // Réservation du tenant A sur le véhicule de A
-    private UUID insertA(OffsetDateTime start, OffsetDateTime end, OffsetDateTime handedOverAt,
-                         OffsetDateTime returnedAt, OffsetDateTime cancelledAt) {
-        return insertReservation(TENANT_A, vehicleA, driverA, agentA, start, end, handedOverAt, returnedAt, cancelledAt);
+    private UUID insertA(
+            OffsetDateTime start,
+            OffsetDateTime end,
+            OffsetDateTime handedOverAt,
+            OffsetDateTime returnedAt,
+            OffsetDateTime cancelledAt) {
+        return insertReservation(
+                TENANT_A, vehicleA, driverA, agentA, start, end, handedOverAt, returnedAt, cancelledAt);
     }
 
-    private UUID insertReservation(UUID tenantId, UUID vehicleId, User driver, User agent,
-                                   OffsetDateTime start, OffsetDateTime end,
-                                   OffsetDateTime handedOverAt, OffsetDateTime returnedAt, OffsetDateTime cancelledAt) {
+    private UUID insertReservation(
+            UUID tenantId,
+            UUID vehicleId,
+            User driver,
+            User agent,
+            OffsetDateTime start,
+            OffsetDateTime end,
+            OffsetDateTime handedOverAt,
+            OffsetDateTime returnedAt,
+            OffsetDateTime cancelledAt) {
         return jdbc.queryForObject(
-            "INSERT INTO reservations (tenant_id, vehicle_id, driver_id, agent_id, start_date, end_date, "
-                + "condition_before, mileage_start, handed_over_at, returned_at, cancelled_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?, 'GOOD', ?, ?, ?, ?) RETURNING id",
-            UUID.class, tenantId, vehicleId, driver.getId(), agent.getId(), start, end, MILEAGE,
-            handedOverAt, returnedAt, cancelledAt);
+                "INSERT INTO reservations (tenant_id, vehicle_id, driver_id, agent_id, start_date, end_date, "
+                        + "condition_before, mileage_start, handed_over_at, returned_at, cancelled_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, 'GOOD', ?, ?, ?, ?) RETURNING id",
+                UUID.class,
+                tenantId,
+                vehicleId,
+                driver.getId(),
+                agent.getId(),
+                start,
+                end,
+                MILEAGE,
+                handedOverAt,
+                returnedAt,
+                cancelledAt);
     }
 
     private OffsetDateTime deletedAtOf(UUID vehicleId) {
@@ -284,13 +324,13 @@ class VehicleDeletionTest {
     }
 
     private OffsetDateTime cancelledAtOfReservation(UUID reservationId) {
-        return jdbc.queryForObject("SELECT cancelled_at FROM reservations WHERE id = ?",
-            OffsetDateTime.class, reservationId);
+        return jdbc.queryForObject(
+                "SELECT cancelled_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId);
     }
 
     private OffsetDateTime returnedAtOfReservation(UUID reservationId) {
-        return jdbc.queryForObject("SELECT returned_at FROM reservations WHERE id = ?",
-            OffsetDateTime.class, reservationId);
+        return jdbc.queryForObject(
+                "SELECT returned_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId);
     }
 
     private int countById(UUID reservationId) {

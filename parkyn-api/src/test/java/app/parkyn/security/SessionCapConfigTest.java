@@ -3,15 +3,14 @@ package app.parkyn.security;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.parkyn.ParkynApiApplication;
+import app.parkyn.TestcontainersConfig;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
-
-import app.parkyn.ParkynApiApplication;
-import app.parkyn.TestcontainersConfig;
 
 // Un plafond de sessions inférieur à 1 est une erreur de configuration : l'application refuse de démarrer
 @Tag("integration")
@@ -25,18 +24,20 @@ public class SessionCapConfigTest {
         Throwable failure = assertThrows(Throwable.class, () -> {
             // Si le démarrage réussit à tort, on referme le contexte avant que l'assertion échoue
             try (ConfigurableApplicationContext context = new SpringApplicationBuilder(
-                    ParkynApiApplication.class, TestcontainersConfig.class)
-                .profiles("test")
-                .web(WebApplicationType.SERVLET)
-                // Arguments de ligne de commande : priorité sur application.properties (contrairement à properties())
-                .run("--server.port=0", "--" + PROPERTY + "=" + invalidCap)) {
+                            ParkynApiApplication.class, TestcontainersConfig.class)
+                    .profiles("test")
+                    .web(WebApplicationType.SERVLET)
+                    // Arguments de ligne de commande : priorité sur application.properties (contrairement à
+                    // properties())
+                    .run("--server.port=0", "--" + PROPERTY + "=" + invalidCap)) {
                 // Rien à faire : on ne veut pas arriver ici
             }
         });
 
         // L'échec doit venir de la propriété, pas d'une autre cause (base, mail...)
-        assertTrue(messageChainOf(failure).contains(PROPERTY),
-            "Le message d'erreur doit citer la propriété " + PROPERTY + " : " + messageChainOf(failure));
+        assertTrue(
+                messageChainOf(failure).contains(PROPERTY),
+                "Le message d'erreur doit citer la propriété " + PROPERTY + " : " + messageChainOf(failure));
     }
 
     private static String messageChainOf(Throwable failure) {
