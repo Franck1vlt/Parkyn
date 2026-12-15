@@ -302,6 +302,24 @@ docker compose up -d --build
 | `http://localhost`                            | Application Angular       |
 | `http://localhost:8080/swagger-ui/index.html` | Documentation API Swagger |
 
+#### Jeu de données de dev (optionnel, local seulement)
+
+Pour semer deux entreprises de démonstration au démarrage, renseigner dans `.env` (jamais en production) :
+
+```bash
+SPRING_PROFILES_ACTIVE=dev
+DEV_SEED_PASSWORD=<12 à 128 caractères>
+```
+
+Puis reconstruire l'API : `docker compose up -d --build api`, et `docker compose restart nginx`.
+
+| Entreprise         | Comptes (mot de passe : `DEV_SEED_PASSWORD`)                                         |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `Parkyn Rent`      | `admin@rent.parkyn.test`, `agent@rent.parkyn.test`, `driver@rent.parkyn.test`        |
+| `Parkyn Logistics` | `admin@logistics.parkyn.test`, `agent@logistics.parkyn.test`, `driver@logistics.parkyn.test` |
+
+Le semis est idempotent : une entreprise déjà présente est ignorée, et un mot de passe modifié plus tard n'est pas appliqué (réinitialiser la base avec `docker compose down -v`). Un mot de passe vide ou hors de 12 à 128 caractères empêche le démarrage.
+
 ### 4. Arrêter
 
 ```bash
