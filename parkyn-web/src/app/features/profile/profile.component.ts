@@ -38,6 +38,11 @@ export class ProfileComponent {
     return `${email}`.toLowerCase();
   }
 
+  get tenantName(): string | null {
+    // Nom d'organisation nettoyé, ou null s'il est absent ou vide
+    return this.auth.currentUser?.tenant_name?.trim() || null;
+  }
+
   get roleAccentColor(): string {
     const colors: Record<string, string> = {
       ADMIN: 'bg-red-600',

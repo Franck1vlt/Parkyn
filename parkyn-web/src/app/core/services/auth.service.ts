@@ -27,6 +27,8 @@ export interface CurrentUser {
   email: string;
   role: Role;
   permissions: string[];
+  // Nom de l'organisation, pour l'affichage seulement ; peut être absent ou null
+  tenant_name?: string | null;
 }
 
 export interface LoginResponse {

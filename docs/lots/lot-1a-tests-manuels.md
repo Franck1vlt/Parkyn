@@ -106,6 +106,12 @@ Les ids ci-dessous sont à prendre dans la liste (clic sur une ligne) ou en base
    Attendu : redirection vers `/`. Un utilisateur sans la permission de la liste visée peut voir une seconde page introuvable (comportement voulu, sans fuite).
 9. Détail normal : ouvrir le détail d'un véhicule, d'un utilisateur, d'une réservation existants de son entreprise.
    Attendu : aucun toast, toutes les informations et les actions habituelles s'affichent (pour un véhicule : ses réservations aussi).
+10. Nom de l'organisation (2026-12-15) : se connecter en ADMIN, puis en AGENT, puis en DRIVER, et ouvrir `/profile`.
+    Attendu : sous l'e-mail, une ligne « Organisation » suivie du nom de l'entreprise de l'utilisateur, pour les trois rôles.
+11. Nom très long : donner à l'entreprise un nom de plus de 100 caractères (en base), recharger `/profile`.
+    Attendu : le nom est tronqué avec des points de suspension, sans casser la mise en page ; survoler le nom affiche le nom complet en info-bulle.
+12. Sans nom : obtenir un `tenant_name` vide ou `null` (onglet Network : réponse de `GET /api/auth/me` modifiée avec les outils du navigateur, ou tenant introuvable).
+    Attendu : aucune ligne « Organisation » (ni libellé seul), le reste du profil est inchangé.
 
 ## D2-5 : actions des pages de détail, remise des clés, annulation, route `**`
 

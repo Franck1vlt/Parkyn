@@ -81,7 +81,7 @@ describe('ProfileComponent role badge and permission cards', () => {
   });
 
   // Profil chargé par le vrai AuthService (réponse de GET /auth/me), puis écran affiché
-  function start(role: Role, permissions: string[]) {
+  function start(role: Role, permissions: string[], tenant: { tenant_name?: string | null } = {}) {
     TestBed.inject(AuthService).currentUserDetails().subscribe();
     httpMock.expectOne(`${authUrl}/me`).flush({
       id: 'u1',
@@ -90,6 +90,7 @@ describe('ProfileComponent role badge and permission cards', () => {
       email: 'jean@parkyn.app',
       role,
       permissions,
+      ...tenant,
     });
     fixture = TestBed.createComponent(ProfileComponent);
     fixture.detectChanges();
@@ -138,5 +139,61 @@ describe('ProfileComponent role badge and permission cards', () => {
     start('AGENT', AGENT_CATALOG);
 
     expect(allowedByCard()).toEqual({ ...noneAllowed, ...fiveCards });
+  });
+
+  // Élément sans enfant dont le texte, espaces retirés, vaut exactement la valeur cherchée
+  function leafWithText(text: string): HTMLElement | undefined {
+    const all = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('*');
+    return Array.from(all).find(
+      (el) => el.children.length === 0 && el.textContent?.trim() === text,
+    );
+  }
+
+  it('shows the tenant name under the email with an Organisation label', () => {
+    start('ADMIN', ALL_PERMISSIONS, { tenant_name: 'Acme Fleet' });
+
+    expect(leafWithText('Organisation'), 'libellé « Organisation » introuvable').toBeDefined();
+    expect(leafWithText('Acme Fleet'), 'nom « Acme Fleet » introuvable').toBeDefined();
+  });
+
+  // Nom absent, null, vide ou fait d'espaces : aucune ligne d'organisation
+  it.each<[string, { tenant_name?: string | null }]>([
+    ['absent', {}],
+    ['null', { tenant_name: null }],
+    ['empty', { tenant_name: '' }],
+    ['blank', { tenant_name: '   ' }],
+  ])('shows no organisation line when the tenant name is %s', (_label, tenant) => {
+    start('ADMIN', ALL_PERMISSIONS, tenant);
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toContain('Organisation');
+    expect(text).not.toContain('null');
+    expect(text).not.toContain('undefined');
+  });
+
+  it('renders an HTML-looking tenant name as plain text', () => {
+    const name = '<img src=x onerror=alert(1)>';
+    start('ADMIN', ALL_PERMISSIONS, { tenant_name: name });
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain(name);
+    // Le logo du header est une image légitime : on cherche seulement celle que le nom pourrait injecter
+    expect(root.querySelector('img[onerror]')).toBeNull();
+  });
+
+  it('shows the tenant name regardless of role and permissions', () => {
+    start('DRIVER', [], { tenant_name: 'Acme Fleet' });
+
+    expect(leafWithText('Acme Fleet'), 'nom « Acme Fleet » introuvable').toBeDefined();
+  });
+
+  it('truncates a long tenant name and exposes it in the title attribute', () => {
+    const name = 'Société Anonyme de Gestion de Flottes de Véhicules Utilitaires du Grand Est';
+    start('ADMIN', ALL_PERMISSIONS, { tenant_name: name });
+
+    const element = leafWithText(name);
+    expect(element, 'nom du tenant introuvable').toBeDefined();
+    expect(element?.getAttribute('title')).toBe(name);
+    expect(element?.classList.contains('truncate')).toBe(true);
   });
 });
