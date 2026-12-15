@@ -30,6 +30,12 @@ jobs:
       # Le wrapper télécharge Maven au premier appel : on réessaie si le réseau échoue
       - run: for i in 1 2 3; do ./mvnw -B -v && break; sleep 15; done
       - run: ./mvnw -B verify -DskipTests
+      - name: Migrations Flyway non modifiées
+        run: |
+          git fetch origin main --depth=1
+          if git diff --name-status origin/main...HEAD -- 'parkyn-api/src/main/resources/db/migration/' | grep -v '^A'; then
+            echo "Une migration existante a été modifiée : crée une nouvelle migration."; exit 1
+          fi
 
   frontend:
     runs-on: ubuntu-latest

@@ -4,7 +4,11 @@
       "Read(./.env)",
       "Read(./.env.*)",
       "Bash(git push:*)",
-      "Bash(rm -rf:*)"
+      "Bash(rm -rf:*)",
+      "Bash(docker compose down -v:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(docker volume prune:*)",
+      "Bash(git reset --hard:*)"
     ],
     "allow": [
       "Read(./.env.example)",
@@ -12,7 +16,15 @@
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(./mvnw test:*)",
+      "Bash(./mvnw verify:*)",
+      "Bash(./mvnw spotless:apply)",
+      "Bash(npm test:*)",
+      "Bash(npm run test:ci)",
+      "Bash(npx prettier:*)",
+      "Bash(docker compose ps:*)",
+      "Bash(docker compose logs:*)"
     ]
   },
   "hooks": {
