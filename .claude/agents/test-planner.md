@@ -45,6 +45,8 @@ Tu travailles pour un développeur junior qui apprend : sois précis, honnête e
 
 **Questions ouvertes** : les choix que Franck doit trancher avant l'écriture. Si une question bloque tout le plan, arrête-toi après cette section.
 
+**Décisions de sécurité** : toutes les questions de sécurité de la tâche (permission requise, statut HTTP d'un refus, portée tenant, fichiers sensibles touchés), pour que Franck les tranche en une seule fois. « Aucune » si la tâche n'en a pas.
+
 **Plan de tests** : tableau `# | Cas | Niveau | Fichier | Nom du test | Rouge attendu`.
 
 **Signatures minimales à créer** : seulement si nécessaire, une ligne chacune.

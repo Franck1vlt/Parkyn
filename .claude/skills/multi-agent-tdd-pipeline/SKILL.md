@@ -23,7 +23,7 @@ Hors de ces deux points, tu t'arrêtes seulement si une boucle échoue deux fois
 
 ## Étape 1 : plan de tests (`test-planner`)
 
-- Si la tâche est à risque : ⏸ **Franck valide le plan**, le corrige ou répond aux questions. Boucle avec `test-planner` jusqu'à validation.
+- Si la tâche est à risque : ⏸ **Franck valide le plan**, le corrige ou répond aux questions. Boucle avec `test-planner` jusqu'à validation. Écris .claude/state/approved-task.md. Première ligne : le nom exact de la branche courante. Ensuite : la tâche, la date, les décisions de sécurité prises par Franck.
 - Sinon : continue directement à l'étape 2 et garde le plan pour le rapport final.
 
 ## Étape 2 : écriture des tests (`test-writer`)

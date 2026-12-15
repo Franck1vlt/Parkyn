@@ -17,6 +17,13 @@ case "$lower" in
   */authorizationmatrixtest*) category="matrice de tests d'autorisation" ;;
 esac
 
+marker="$CLAUDE_PROJECT_DIR/.claude/state/approved-task.md"
+branch=$(git -C "$CLAUDE_PROJECT_DIR" branch --show-current)
+if [ -n "$category" ] && [ -f "$marker" ] \
+   && [ "$(head -n 1 "$marker" | tr -d '\r')" = "$branch" ]; then
+  exit 0 
+fi
+
 if [ -n "$category" ]; then
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Décision de sécurité ou d architecture : %s. Fichier : %s. Franck décide, pas Claude."}}\n' "$category" "$f"
 fi
