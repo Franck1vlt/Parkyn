@@ -133,6 +133,10 @@ FRONT :
 
 ## Hors lot 1a (noté)
 
+- Front (demande de Franck, 2026-12-16) : un DRIVER qui crée une réservation doit voir son propre nom prérempli dans la recherche de conducteur
+- Front (demande de Franck, 2026-12-16) : page véhicules, ajouter une recherche par horodatage (début et fin) en plus du filtre de statut ; pour un DRIVER, n'afficher que les véhicules disponibles sur la plage (le backend sait déjà filtrer avec `GET /vehicles?from&to`)
+- Front (demande de Franck, 2026-12-16) : parcours conducteur simplifié (recherche par horodatage, choix du véhicule, réservation, retrouvée dans « Mes réservations ») ; refonte graphique complète du front à répartir sur plusieurs lots
+
 - Front (accueil du conducteur, 2026-12-16, mineur de la relecture) : `getVehicles()` de l'accueil ne passe aucune pagination (première page par défaut) ; si la flotte dépasse la taille de page, certaines lignes affichent « — » (même limite que le dashboard). L'API pourrait renvoyer le libellé du véhicule dans la réservation
 - Front (accueil du conducteur, 2026-12-16) : un utilisateur avec `reservation:read:all` mais sans `dashboard:read:all` (rôle personnalisé, lot 4) verrait toutes les réservations du tenant sous le titre « Mes dernières réservations »
 - Front (accueil du conducteur, 2026-12-16) : `driverHomeGuard` lit le profil de façon synchrone et se replie sur le dashboard s'il n'est pas chargé ; théorique, l'initialiseur de session charge `/auth/me` avant la première navigation
