@@ -75,9 +75,12 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
     httpMock
       .match((r: HttpRequest<unknown>) => r.url === notificationsUrl)
       .forEach((r: TestRequest) => r.flush([]));
-    httpMock.verify();
-    vi.useRealTimers();
-    vi.restoreAllMocks();
+    try {
+      httpMock.verify();
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   function host(): HTMLElement {
@@ -321,8 +324,156 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
     expect(body.endDate).toBe(new Date(2026, 10, 26, 18, 0).toISOString());
   });
 
-  it('sets min on the start field to the current local minute', () => {
+  it('sets min on the start field to the next full minute', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 12, 0, 30));
+    // Un rendu est déclenché par une interaction : sans zone, detectChanges seul ne rafraîchit pas une vue propre
+    fill('endDate', '2030-01-12T17:00');
+    fixture.detectChanges();
+
+    expect(control('startDate').getAttribute('min')).toBe('2026-11-26T12:01');
+  });
+
+  it('refreshes min on each render instead of freezing it at creation', () => {
     expect(control('startDate').getAttribute('min')).toBe('2026-11-26T12:00');
+
+    vi.setSystemTime(new Date(2026, 10, 26, 12, 5));
+    // Un rendu est déclenché par une interaction : sans zone, detectChanges seul ne rafraîchit pas une vue propre
+    fill('endDate', '2030-01-12T17:00');
+    fixture.detectChanges();
+
+    expect(control('startDate').getAttribute('min')).toBe('2026-11-26T12:05');
+  });
+
+  it('keeps min on the current minute when the clock is at an exact minute', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 12, 0, 0, 0));
+    // Un rendu est déclenché par une interaction : sans zone, detectChanges seul ne rafraîchit pas une vue propre
+    fill('endDate', '2030-01-12T17:00');
+    fixture.detectChanges();
+
+    expect(control('startDate').getAttribute('min')).toBe('2026-11-26T12:00');
+  });
+
+  it('blocks a start in the current minute once its seconds have passed', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 12, 0, 30));
+
+    try {
+      fillAndSubmit({ startDate: '2026-11-26T12:00', endDate: '2026-11-26T15:00' });
+      fixture.detectChanges();
+
+      expect(httpMock.match(isCreate)).toHaveLength(0);
+      expect(errorsOf('startDate')).toEqual(['Le début ne peut pas être dans le passé.']);
+      expect(control('startDate').getAttribute('aria-invalid')).toBe('true');
+      expect(errorsOf('endDate')).toEqual([]);
+      expect(show).not.toHaveBeenCalled();
+    } finally {
+      httpMock.match(() => true);
+    }
+  });
+
+  it('accepts a start in the next full minute', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 12, 0, 30));
+
+    try {
+      fillAndSubmit({ startDate: '2026-11-26T12:01', endDate: '2026-11-26T15:00' });
+      fixture.detectChanges();
+
+      expect(errorsOf('startDate')).toEqual([]);
+      const request = httpMock.expectOne(isCreate);
+      expect(request.request.body.startDate).toBe(new Date(2026, 10, 26, 12, 1).toISOString());
+      request.flush({ id: 'reservation-1' }, { status: 201, statusText: 'Created' });
+    } finally {
+      httpMock.match(() => true);
+    }
+  });
+
+  it('accepts a start equal to the exact current instant', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 12, 0, 0, 0));
+
+    try {
+      fillAndSubmit({ startDate: '2026-11-26T12:00', endDate: '2026-11-26T15:00' });
+      fixture.detectChanges();
+
+      expect(errorsOf('startDate')).toEqual([]);
+      const request = httpMock.expectOne(isCreate);
+      expect(request.request.body.startDate).toBe(new Date(2026, 10, 26, 12, 0).toISOString());
+      request.flush({ id: 'reservation-1' }, { status: 201, statusText: 'Created' });
+    } finally {
+      httpMock.match(() => true);
+    }
+  });
+
+  it('blocks submit when the start became past while the form stayed open', () => {
+    try {
+      fillForm({ startDate: '2026-11-26T12:03', endDate: '2026-11-26T15:00' });
+      expect(errorsOf('startDate')).toEqual([]);
+
+      // L'horloge avance sans toucher aux champs
+      vi.setSystemTime(new Date(2026, 10, 26, 12, 5));
+      submit();
+      fixture.detectChanges();
+
+      expect(httpMock.match(isCreate)).toHaveLength(0);
+      expect(errorsOf('startDate')).toEqual(['Le début ne peut pas être dans le passé.']);
+      expect(control('startDate').getAttribute('aria-invalid')).toBe('true');
+      expect(errorsOf('endDate')).toEqual([]);
+      expect(show).not.toHaveBeenCalled();
+    } finally {
+      httpMock.match(() => true);
+    }
+  });
+
+  it('forgets the vehicle when the start becomes past at submit', () => {
+    try {
+      fillForm({ startDate: '2026-11-26T12:03', endDate: '2026-11-26T15:00' });
+      expect(fixture.componentInstance.reservationForm.value.vehicleId).toBe('vehicle-1');
+
+      vi.setSystemTime(new Date(2026, 10, 26, 12, 5));
+      submit();
+      fixture.detectChanges();
+
+      expect(httpMock.match(isCreate)).toHaveLength(0);
+      expect(fixture.componentInstance.reservationForm.value.vehicleId).toBe('');
+      expect(fixture.componentInstance.range()).toBeNull();
+      expect(vehicleInput().value).toBe('');
+    } finally {
+      httpMock.match(() => true);
+    }
+  });
+
+  it('clears the past message once the start is fixed after a blocked submit', () => {
+    try {
+      fillForm({ startDate: '2026-11-26T12:03', endDate: '2026-11-26T15:00' });
+      vi.setSystemTime(new Date(2026, 10, 26, 12, 5));
+      submit();
+      fixture.detectChanges();
+      expect(errorsOf('startDate')).toEqual(['Le début ne peut pas être dans le passé.']);
+
+      fill('startDate', '2026-11-26T12:10');
+      fixture.detectChanges();
+
+      expect(errorsOf('startDate')).toEqual([]);
+      expect(control('startDate').getAttribute('aria-invalid')).not.toBe('true');
+      expect(control('startDate').getAttribute('aria-describedby')).toBeNull();
+    } finally {
+      httpMock.match(() => true);
+    }
+  });
+
+  it('still sends the request when the start is still in the future at submit', () => {
+    try {
+      fillForm({ startDate: '2026-11-26T12:03', endDate: '2026-11-26T15:00' });
+
+      vi.setSystemTime(new Date(2026, 10, 26, 12, 1));
+      submit();
+
+      const request = httpMock.expectOne(isCreate);
+      expect(request.request.body.startDate).toBe(new Date(2026, 10, 26, 12, 3).toISOString());
+      expect(request.request.body.vehicleId).toBe('vehicle-1');
+      request.flush({ id: 'reservation-1' }, { status: 201, statusText: 'Created' });
+      expect(errorsOf('startDate')).toEqual([]);
+    } finally {
+      httpMock.match(() => true);
+    }
   });
 
   it('links each date label to its field', () => {

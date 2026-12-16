@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, signal, viewChild } from '@angular/core';
+import { Component, DoCheck, signal, viewChild } from '@angular/core';
 import { HeaderComponent } from '../../../../core/components/header/header.component';
 import { InlineErrorComponent } from '../../../../core/components/inline-error/inline-error.component';
 import { Router, RouterLink } from '@angular/router';
@@ -8,7 +8,7 @@ import { DriverSelectComponent } from '../driver-select/driver-select.component'
 import { UserResponse } from '../../../../core/services/users.service';
 import { VehicleSelectComponent } from '../../../vehicles/components/vehicle-select/vehicle-select.component';
 import { VehicleRange, VehicleResponse } from '../../../../core/services/vehicles.service';
-import { localInputToIso, toLocalInputValue } from '../../../../core/utils/local-datetime';
+import { ceilToLocalMinute, localInputToIso } from '../../../../core/utils/local-datetime';
 import { ReservationsService } from '../../../../core/services/reservations.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -38,7 +38,7 @@ const SERVER_FIELDS: readonly string[] = ['startDate', 'endDate', 'notesBefore']
   templateUrl: './new-reservation.component.html',
   styleUrl: './new-reservation.component.css',
 })
-export class NewReservationComponent {
+export class NewReservationComponent implements DoCheck {
   reservationForm: FormGroup;
   isSubmitting = false;
   // Erreurs du serveur par champ ; un champ modifié perd les siennes
@@ -49,8 +49,6 @@ export class NewReservationComponent {
   dateErrors = signal<Record<string, string[]>>({});
   // Plage transmise au sélecteur de véhicule ; null tant que les deux dates ne sont pas valides
   range = signal<VehicleRange | null>(null);
-  // Plus petit début accepté : la minute courante, lue à la création
-  readonly minStart = toLocalInputValue(new Date());
   private readonly vehicleSelect = viewChild(VehicleSelectComponent);
 
   constructor(
@@ -79,13 +77,22 @@ export class NewReservationComponent {
     }
   }
 
+  // Plus petit début accepté : la prochaine minute pleine, mise à jour à chaque détection de changements
+  minStart = signal(ceilToLocalMinute(new Date()));
+
+  ngDoCheck() {
+    // Hook non rejoué pendant checkNoChanges ; le signal marque la vue à rafraîchir seulement si la valeur change
+    this.minStart.set(ceilToLocalMinute(new Date()));
+  }
+
   // Recalcule les erreurs et la plage ; si la plage change, le véhicule choisi est oublié
   private onDatesChanged() {
     // Lecture sur les contrôles : la valeur du groupe n'est pas encore à jour pendant valueChanges
     const startDate: string = this.reservationForm.get('startDate')!.value;
     const endDate: string = this.reservationForm.get('endDate')!.value;
     const errors: Record<string, string[]> = {};
-    if (startDate && startDate < toLocalInputValue(new Date())) {
+    // Comparaison à l'instant exact, comme le serveur
+    if (startDate && new Date(startDate) < new Date()) {
       errors['startDate'] = ['Le début ne peut pas être dans le passé.'];
     }
     if (startDate && endDate && endDate <= startDate) {
@@ -121,6 +128,8 @@ export class NewReservationComponent {
   }
 
   onSubmit() {
+    // L'heure a pu avancer depuis la saisie : on revérifie les dates
+    this.onDatesChanged();
     if (this.reservationForm.invalid || Object.keys(this.dateErrors()).length > 0) return;
 
     this.isSubmitting = true;

@@ -228,12 +228,12 @@ Toasts selon le statut :
    Attendu : message en ligne sous l'email (pas de toast).
 3. Créer une réservation sur une période où le véhicule est déjà pris.
    Attendu : toast « Ce véhicule n'est pas disponible sur cette période. ».
-4. Connecté en AGENT, tenter de créer un véhicule (URL de création directe).
-   Attendu : toast « Création impossible : accès refusé. » ; pas de précision sur la cause.
-5. `docker compose stop api`, puis déclencher une action.
-   Attendu : toast « Serveur injoignable », sans référence ; modale ouverte et saisie conservée.
-6. Provoquer un `5xx` si possible (sinon couvert par les tests).
-   Attendu : toast « Erreur serveur interne », avec référence copiable.
+4. Connecté en AGENT, ouvrir `/vehicles`, puis l'URL directe `/vehicles/new`.
+   Attendu : depuis la migration V12, l'AGENT n'a plus `vehicle:create` ; il n'y a pas de bouton « Ajouter » et `/vehicles/new` affiche la page « Page introuvable » (guard de F6), pas le toast « Création impossible : accès refusé. » (ce toast est couvert par les tests automatiques).
+5. Statut 0 : couper nginx lui-même (`docker compose stop nginx`), puis déclencher une action.
+   Attendu : toast « Serveur injoignable », sans référence ; modale ouverte et saisie conservée. Avec seulement l'API arrêtée (`docker compose stop api`), nginx répond 502 ou 504 : après la tâche suivante (« Serveur injoignable » pour 502 et 504), même toast sans référence ; avant, le toast dit « Erreur serveur interne » sans référence.
+6. Provoquer un `5xx` : en ADMIN, créer deux véhicules avec la même plaque (le doublon répond `500`).
+   Attendu : toast « Erreur serveur interne », avec référence copiable. Si l'API est arrêtée à la place, nginx répond 502 ou 504 sans `X-Request-Id`, donc sans référence (corrigé par la tâche suivante).
 
 Header silencieux après une panne :
 
@@ -286,8 +286,7 @@ Véhicules :
 
 7. Ouvrir `/vehicles` et déplier le filtre de statut.
    Attendu : aucune option « Réservé » ; les autres statuts et leurs badges sont inchangés.
-8. Si possible (base de test), passer un véhicule à un statut inconnu de l'API.
-   Attendu : badge neutre « Statut inconnu », jamais la valeur brute. Sinon, couvert par les tests.
+8. Impossible en base (contrainte CHECK `vehicles_status_check`, V22), couvert par les tests automatiques : à sauter.
 
 Liste des utilisateurs (`/users`) :
 
@@ -371,3 +370,7 @@ Prévoir un véhicule disponible et une réservation existante sur ce véhicule,
    Attendu : le véhicule choisi est vidé et la recherche se relance sur la nouvelle plage.
 8. Créer une réservation dont le début est dans 2 jours, puis ouvrir le détail du véhicule.
    Attendu : le véhicule reste « Disponible » ; le bouton « Remettre les clés » n'apparaît qu'à partir de l'heure de début.
+9. Saisir comme début la minute courante exacte (ex. 12:00 alors qu'il est 12:00:30), puis valider.
+   Attendu : message « Le début ne peut pas être dans le passé. » sous le champ ; aucune requête n'est envoyée.
+10. Choisir un début proche (dans 2 ou 3 minutes), un véhicule, laisser le formulaire ouvert quelques minutes jusqu'à ce que le début soit passé, puis valider.
+    Attendu : même message sous le champ début, véhicule choisi oublié ; aucune requête n'est envoyée.
