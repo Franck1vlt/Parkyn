@@ -24,8 +24,9 @@ export const ErrorInterceptor: HttpInterceptorFn = (req, next) => {
       const message =
         handled || quiet ? null : toastMessage(error, req.context.get(HANDLED_BY_SCREEN));
       if (message) {
-        // 429 et statut 0 : jamais de référence (l'appel garde un seul argument)
-        const requestId = error.status === 429 || error.status === 0 ? null : requestIdOf(error);
+        // 429 et serveur injoignable : jamais de référence (l'appel garde un seul argument)
+        const requestId =
+          error.status === 429 || isUnreachable(error.status) ? null : requestIdOf(error);
         if (requestId) toastService.show(message, 'error', requestId);
         else toastService.show(message);
       }
@@ -40,11 +41,16 @@ function requestIdOf(error: HttpErrorResponse): string | null {
   return id && REQUEST_ID_PATTERN.test(id) ? id : null;
 }
 
+// Panne de joignabilité : statut 0, ou 502/504 renvoyés par nginx quand l'API est arrêtée
+function isUnreachable(status: number): boolean {
+  return status === 0 || status === 502 || status === 504;
+}
+
 // Message du toast, ou null si aucun toast ne doit s'afficher
 function toastMessage(error: HttpErrorResponse, handledByScreen: boolean): string | null {
   if (error.status === 401) return null;
   if (error.status === 429) return handledByScreen ? null : tooManyRequestsMessage(error);
-  if (error.status === 0) return 'Serveur injoignable';
+  if (isUnreachable(error.status)) return 'Serveur injoignable';
   if (error.status >= 500) return 'Erreur serveur interne';
   // 403 et 404 non déclarés : même texte, un refus ne révèle pas sa cause
   if (error.status === 403 || error.status === 404) return WRITE_DENIED_MESSAGE;

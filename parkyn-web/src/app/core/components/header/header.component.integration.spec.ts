@@ -262,7 +262,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     },
   );
 
-  it.each([0, 500])(
+  it.each([0, 500, 502, 504])(
     'shows the load error and not the empty text when the first load fails with a %i',
     (status: number) => {
       fixture = createHeader();
@@ -319,7 +319,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     expect(itemLabels()).toHaveLength(2);
   });
 
-  it.each([0, 500])(
+  it.each([0, 500, 502, 504])(
     'keeps the loaded list above the load error when a reload fails with a %i',
     (status: number) => {
       fixture = createHeader();
@@ -442,6 +442,8 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
   it.each<[number, string]>([
     [0, 'Serveur injoignable'],
     [500, 'Erreur serveur interne'],
+    [502, 'Serveur injoignable'],
+    [504, 'Serveur injoignable'],
   ])(
     'shows one global toast on the first %i failure then stays silent on later reloads',
     async (status: number, text: string) => {
@@ -467,7 +469,7 @@ describe('HeaderComponent notifications with the real ErrorInterceptor', () => {
     expect(isQuiet(requests[0])).toBe(false);
   });
 
-  it.each([0, 500])(
+  it.each([0, 500, 502, 504])(
     'sends the periodic reload and the menu reload with the quiet flag after a %i failure',
     async (status: number) => {
       fixture = createHeader();

@@ -126,11 +126,14 @@ FRONT :
 
 ## Retours des tests manuels (2026-12-16)
 
-FRONT, à faire :
-- [ ] « Serveur injoignable » pour 502 et 504 : quand l'API est arrêtée, nginx répond 502 ou 504 (sans `X-Request-Id`), et le toast dit « Erreur serveur interne » sans référence alors qu'on attend « Serveur injoignable ». À afficher « Serveur injoignable » sans référence pour 502 et 504. Tâche suivante
+FRONT :
+- [x] « Serveur injoignable » pour 502 et 504. Fait le 2026-12-16 (retour du test manuel F4 étapes 5 et 6, front seul, aucun changement d'API ni de nginx). Quand l'API est arrêtée, nginx répond 502 ou 504 sans `X-Request-Id` et le toast disait « Erreur serveur interne » sans référence. Maintenant 502 et 504 sont traités comme le statut 0 (helper `isUnreachable(status)` dans `error.interceptor.ts`) : toast « Serveur injoignable », jamais de référence, même si un `X-Request-Id` valide est présent. 503 et les autres 5xx inchangés (« Erreur serveur interne », référence si disponible). `load-sessions` gère aussi 502 et 504 (bandeau « Impossible de charger vos sessions. », pas de toast d'intercepteur). `notifications.service.ts` inchangé (`0 || >= 500` couvre déjà « première panne seulement »). Suite front : 64 fichiers, 1561 tests verts, `prettier --check src` OK, 5 specs figés inchangés. Relecture : validé. Tests manuels : `lot-1a-tests-manuels.md`, F4 étapes 5, 6 et 6 bis
+
 - [ ] Carte « Mes dernières réservations » pour le DRIVER sur la page d'accueil `/` : décision de Franck le 2026-12-16, le DRIVER n'a pas de dashboard et arrive sur `/`. Y afficher ses 5 dernières réservations via `GET /reservations` (portée `own`, tri par début décroissant), chaque ligne cliquable vers le détail ; ADMIN et AGENT gardent le dashboard. Tâche suivante
 
 ## Hors lot 1a (noté)
+
+- Front (« Serveur injoignable », 2026-12-16) : un `503` renvoyé par nginx (limitation de débit, maintenance) reste « Erreur serveur interne » ; seuls 502 et 504 passent en « Serveur injoignable »
 
 - Jeu de données de dev (2026-12-15, décision de Franck) : la garde « utilisateurs existants » (option B : ne pas semer si la base contient déjà des utilisateurs) est abandonnée, car elle obligerait à un `docker compose down -v` (perte des volumes). Risque ouvert : activer le profil `dev` en production par une erreur de `.env`. Atténué par le mot de passe obligatoire (12 à 128 caractères), `.env.example` vide et les e-mails en `.test`, mais pas supprimé
 - Jeu de données de dev (2026-12-15, limite connue) : le profil `dev` journalise les binds Hibernate (TRACE), donc les hash Argon2 des comptes seed apparaissent dans les logs, jamais le mot de passe en clair

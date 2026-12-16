@@ -481,6 +481,19 @@ describe('SessionsComponent', () => {
       expect(toasts()).toEqual([]);
       expect(host.textContent).not.toContain('SQL boom');
     });
+
+    // 502/504 : réponse de nginx sans API, gérée par l'écran comme le 500
+    it.each([502, 504])('shows the inline error, no card and no toast on a %i', async (status) => {
+      await open(status);
+
+      const alert = host.querySelector('app-inline-error [role="alert"]');
+      expect(alert, 'message en ligne introuvable').not.toBeNull();
+      expect(textOf(alert!)).toBe(LOAD_ERROR);
+      expect(cards()).toHaveLength(0);
+      expect(findButton(REVOKE_OTHERS_LABEL)).toBeUndefined();
+      expect(toasts()).toEqual([]);
+      expect(host.textContent).not.toContain('SQL boom');
+    });
   });
 
   describe('the button to sign out the other devices', () => {

@@ -1,6 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { HANDLED_STATUSES } from '../interceptors/error-handling';
-import { describeHttpError, HttpAction, httpErrorContext } from './http-error-messages';
+import {
+  describeHttpError,
+  HttpAction,
+  httpErrorContext,
+  isHandledHttpError,
+} from './http-error-messages';
 
 // Texte unique des écritures : un refus ne révèle jamais sa cause
 const WRITE_DENIED_TEXT = 'Action impossible : élément introuvable ou accès refusé.';
@@ -756,7 +761,7 @@ const LOAD_SESSIONS_TEXT = 'Impossible de charger vos sessions.';
 
 describe('describeHttpError for the sessions actions', () => {
   // Panne du serveur : l'écran affiche son propre message à la place du toast global
-  it.each([500, 503])(
+  it.each([500, 502, 503, 504])(
     'describes a %i when loading the sessions with the load text, never the API body',
     (status: number) => {
       const message = describeHttpError(httpError(status, 'SQL boom'), 'load-sessions');
@@ -765,6 +770,14 @@ describe('describeHttpError for the sessions actions', () => {
       expect(message).not.toContain('SQL boom');
     },
   );
+
+  // 502/504 : réponse de nginx sans API, gérée par l'écran comme le 500
+  it.each([502, 504])('treats a %i as handled for load-sessions', (status: number) => {
+    const error = httpError(status, 'SQL boom');
+
+    expect(isHandledHttpError(error, 'load-sessions')).toBe(true);
+    expect(describeHttpError(error, 'load-sessions')).toBe(LOAD_SESSIONS_TEXT);
+  });
 
   // Le 403 ne révèle pas sa cause : même texte que le 404
   it.each([403, 404])(
@@ -784,8 +797,8 @@ describe('describeHttpError for the sessions actions', () => {
     expect(message).not.toContain('Forbidden by API');
   });
 
-  it('declares exactly 500 and 503 as handled for load-sessions', () => {
-    expect(httpErrorContext('load-sessions').get(HANDLED_STATUSES)).toEqual([500, 503]);
+  it('declares exactly 500, 502, 503 and 504 as handled for load-sessions', () => {
+    expect(httpErrorContext('load-sessions').get(HANDLED_STATUSES)).toEqual([500, 502, 503, 504]);
   });
 
   it('declares exactly 403 and 404 as handled for revoke-session', () => {

@@ -64,11 +64,20 @@ describe('ErrorInterceptor', () => {
     expect(show).toHaveBeenCalledWith('Erreur serveur interne');
   });
 
-  it.each([502, 503, 504])('shows the internal server error toast on a %i', (status) => {
-    failWith(status);
+  it('shows the internal server error toast on a 503', () => {
+    failWith(503);
 
     expect(show).toHaveBeenCalledTimes(1);
     expect(show).toHaveBeenCalledWith('Erreur serveur interne');
+  });
+
+  // 502/504 : réponse de nginx quand l'API est arrêtée, traitée comme une panne de joignabilité
+  it.each([502, 504])('shows the unreachable server toast on a %i', (status: number) => {
+    failWith(status);
+
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith('Serveur injoignable');
+    expect(show.mock.calls[0]).toHaveLength(1);
   });
 
   it.each([403, 404])('shows the common not-found-or-denied toast on a %i', (status: number) => {
@@ -277,6 +286,7 @@ describe('ErrorInterceptor', () => {
       [404, DENIED_TEXT],
       [422, 'Une erreur est survenue'],
       [500, serverError],
+      [503, serverError],
     ])('passes the request id to the toast on a %i', (status, message) => {
       failWith(status, { headers: { 'X-Request-Id': 'abc12345' } });
 
@@ -329,6 +339,15 @@ describe('ErrorInterceptor', () => {
 
       expect(show).toHaveBeenCalledTimes(1);
       expect(show.mock.calls[0]).toEqual(['Trop de tentatives, réessayez dans 30 secondes']);
+      expect(show.mock.calls[0]).toHaveLength(1);
+    });
+
+    // 502/504 : réponse de nginx sans API, jamais de référence
+    it.each([502, 504])('never passes a request id on a %i', (status: number) => {
+      failWith(status, { headers: { 'X-Request-Id': 'abc12345' } });
+
+      expect(show).toHaveBeenCalledTimes(1);
+      expect(show.mock.calls[0]).toEqual(['Serveur injoignable']);
       expect(show.mock.calls[0]).toHaveLength(1);
     });
 

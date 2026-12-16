@@ -23,7 +23,7 @@ Deux navigateurs (ou appareils) connectés au même compte, A et B. Page `/profi
 8. Avec un build de production, observer les cartes.
    Attendu : aucune adresse IP affichée (affichage seulement : l'API l'envoie toujours).
 9. `docker compose stop api`, puis recharger `/profile/sessions`.
-   Attendu : encart d'erreur en ligne à la place de la liste ; toast « Serveur injoignable » (doublon connu, voir « reste à faire »). Relancer ensuite l'API et nginx.
+   Attendu : encart d'erreur en ligne « Impossible de charger vos sessions. » à la place de la liste, sans toast (nginx répond 502 ou 504, gérés par l'écran). Relancer ensuite l'API et nginx.
 
 
 Trois comptes du même tenant : ADMIN, AGENT, DRIVER. Se connecter avec chacun tour à tour (se déconnecter entre deux).
@@ -230,10 +230,12 @@ Toasts selon le statut :
    Attendu : toast « Ce véhicule n'est pas disponible sur cette période. ».
 4. Connecté en AGENT, ouvrir `/vehicles`, puis l'URL directe `/vehicles/new`.
    Attendu : depuis la migration V12, l'AGENT n'a plus `vehicle:create` ; il n'y a pas de bouton « Ajouter » et `/vehicles/new` affiche la page « Page introuvable » (guard de F6), pas le toast « Création impossible : accès refusé. » (ce toast est couvert par les tests automatiques).
-5. Statut 0 : couper nginx lui-même (`docker compose stop nginx`), puis déclencher une action.
-   Attendu : toast « Serveur injoignable », sans référence ; modale ouverte et saisie conservée. Avec seulement l'API arrêtée (`docker compose stop api`), nginx répond 502 ou 504 : après la tâche suivante (« Serveur injoignable » pour 502 et 504), même toast sans référence ; avant, le toast dit « Erreur serveur interne » sans référence.
-6. Provoquer un `5xx` : en ADMIN, créer deux véhicules avec la même plaque (le doublon répond `500`).
-   Attendu : toast « Erreur serveur interne », avec référence copiable. Si l'API est arrêtée à la place, nginx répond 502 ou 504 sans `X-Request-Id`, donc sans référence (corrigé par la tâche suivante).
+5. `docker compose stop api` (nginx reste up), puis déclencher une action.
+   Attendu : toast « Serveur injoignable » (502 ou 504 de nginx), sans référence ; modale ouverte et saisie conservée. Même résultat en coupant nginx lui-même (`docker compose stop nginx`, statut 0). Relancer ensuite `docker compose start api` puis `docker compose restart nginx`.
+6. Provoquer un `500` réel : en ADMIN, créer deux véhicules avec la même plaque (le doublon répond `500`).
+   Attendu : toast « Erreur serveur interne », avec référence copiable.
+6 bis. `docker compose stop api` (nginx reste up), puis ouvrir ou recharger `/profile/sessions`.
+   Attendu : bandeau « Impossible de charger vos sessions. », pas de toast d'intercepteur. Relancer ensuite `docker compose start api` puis `docker compose restart nginx`.
 
 Header silencieux après une panne :
 

@@ -62,12 +62,12 @@ Pour tout statut que l'écran n'a pas déclaré. Ordre d'évaluation de `error.i
 |---|---|---|
 | 401 | aucun (silencieux) | Le refresh de session s'en occupe (`auth.interceptor.ts`) |
 | 429 | Trop de tentatives, réessayez dans N secondes (« 1 seconde » au singulier) | Repli : « Trop de tentatives, réessayez plus tard » si `Retry-After` est absent, nul ou non entier. Aucun toast si l'écran le gère (login). Jamais de référence |
-| 0 | Serveur injoignable | Jamais de référence |
-| 5xx | Erreur serveur interne | Référence `X-Request-Id` ajoutée si l'en-tête est valide |
+| 0, 502, 504 | Serveur injoignable | Jamais de référence, même si un `X-Request-Id` valide est présent. 502 et 504 : réponses de nginx quand l'API est arrêtée (helper `isUnreachable`) |
+| autres 5xx (500, 503…) | Erreur serveur interne | Référence `X-Request-Id` ajoutée si l'en-tête est valide. Un 503 de nginx (limitation de débit, maintenance) reste ici |
 | 403, 404 non déclarés | Action impossible : élément introuvable ou accès refusé. | Même texte pour les deux : un refus ne révèle pas sa cause |
 | autres (400, 409, 422… non déclarés) | Une erreur est survenue | Texte général. Pas de branche 422 propre : voir `lot-1a-reste-a-faire.md` |
 
-Un 0 ou un 5xx d'une requête « silencieuse » (rechargement des notifications du header) n'est toasté qu'à la première panne.
+Un 0, un 502, un 504 ou un autre 5xx d'une requête « silencieuse » (rechargement des notifications du header) n'est toasté qu'à la première panne.
 
 ## Textes en ligne (hors toast, pour mémoire)
 

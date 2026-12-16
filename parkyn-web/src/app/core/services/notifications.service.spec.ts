@@ -173,6 +173,19 @@ describe('NotificationService shared state and timer', () => {
     expect(service.loadFailed()).toBe(true);
   });
 
+  // 502/504 : réponse de nginx sans API, déjà une panne comme le 500
+  it.each([502, 504])('marks the next load as quiet after a %i', (status: number) => {
+    service.start();
+    const first = answerList(status);
+    expect(first[0].request.context.get(QUIET_ERRORS)).toBe(false);
+
+    service.load();
+    const next = httpMock.expectOne(isList);
+
+    expect(next.request.context.get(QUIET_ERRORS)).toBe(true);
+    next.flush([]);
+  });
+
   it('updates the list locally when a notification or all are marked read', () => {
     service.start();
     answerList([unread1, unread2, read3]);

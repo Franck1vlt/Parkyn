@@ -105,7 +105,12 @@ const MESSAGES: Record<HttpAction, Readonly<Record<number, string>>> = {
     409: "Cette modification est impossible dans l'état actuel de l'utilisateur.",
   },
   // Panne du serveur : l'écran affiche son propre message à la place du toast global
-  'load-sessions': { 500: LOAD_SESSIONS_MESSAGE, 503: LOAD_SESSIONS_MESSAGE },
+  'load-sessions': {
+    500: LOAD_SESSIONS_MESSAGE,
+    502: LOAD_SESSIONS_MESSAGE,
+    503: LOAD_SESSIONS_MESSAGE,
+    504: LOAD_SESSIONS_MESSAGE,
+  },
   'revoke-session': { 403: WRITE_DENIED_MESSAGE, 404: WRITE_DENIED_MESSAGE },
   'revoke-other-sessions': { 403: WRITE_DENIED_MESSAGE },
   'delete-user': {
