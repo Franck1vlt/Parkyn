@@ -13,6 +13,7 @@ import { routes } from './app.routes';
 import { authRoutes } from './auth/auth.routes';
 import { AuthGuard } from './core/guards/auth.guard';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { HomeDriverComponent } from './features/home/home-driver.component';
 import { ProfileComponent } from './features/profile/profile.component';
 import { SessionsComponent } from './features/sessions/sessions.component';
 import { DetailsReservationComponent } from './features/reservations/components/details-reservation/details-reservation.component';
@@ -440,6 +441,89 @@ describe('app routes', () => {
     });
   });
 
+  describe('home on /', () => {
+    const dashboardUrl = `${environment.apiUrl}/dashboard`;
+
+    // Sans droit sur le tableau de bord, la lecture des réservations ouvre l'accueil du conducteur
+    it.each(['reservation:read:own', 'reservation:read:all'])(
+      'opens the driver home on / with reservation read permission and no dashboard permission (%s)',
+      async (permission: string) => {
+        signInWith([permission], 'DRIVER');
+
+        await visit('/');
+
+        expect(activated).toBeInstanceOf(HomeDriverComponent);
+        expect(activated).not.toBeInstanceOf(DashboardComponent);
+        expect(notFoundBlock()).toBeNull();
+        expect(router.url).toBe('/');
+        expect(requestedUrls).not.toContain(dashboardUrl);
+      },
+    );
+
+    // Le choix suit les permissions du profil : le rôle n'y change rien
+    it.each<[string, string[], Role, Type<unknown>]>([
+      [
+        'read permission only with the ADMIN role',
+        ['reservation:read:own'],
+        'ADMIN',
+        HomeDriverComponent,
+      ],
+      ['every permission with the DRIVER role', ALL_PERMISSIONS, 'DRIVER', DashboardComponent],
+    ])(
+      'chooses the home from permissions and not from the role: %s',
+      async (_label: string, permissions: string[], role: Role, page: Type<unknown>) => {
+        signInWith(permissions, role);
+
+        await visit('/');
+
+        expect(activated).toBeInstanceOf(page);
+        expect(router.url).toBe('/');
+      },
+    );
+
+    // Le droit sur le tableau de bord l'emporte sur la lecture des réservations
+    it('keeps the dashboard on / when the profile has both dashboard and reservation permissions', async () => {
+      signInWith(['dashboard:read:all', 'reservation:read:own'], 'DRIVER');
+
+      await visit('/');
+
+      expect(activated).toBeInstanceOf(DashboardComponent);
+      expect(activated).not.toBeInstanceOf(HomeDriverComponent);
+      expect(router.url).toBe('/');
+    });
+
+    it('keeps the dashboard on / for an agent profile', async () => {
+      signInWith(
+        [
+          'dashboard:read:all',
+          'user:read:all',
+          'vehicle:read',
+          'vehicle:update',
+          'reservation:read:all',
+          'reservation:create:all',
+        ],
+        'AGENT',
+      );
+
+      await visit('/');
+
+      expect(activated).toBeInstanceOf(DashboardComponent);
+      expect(activated).not.toBeInstanceOf(HomeDriverComponent);
+      expect(router.url).toBe('/');
+    });
+
+    // Décision actée : sans aucune des deux permissions, rien ne change
+    it('keeps the dashboard on / when the profile has no permission', async () => {
+      signInWith([], 'DRIVER');
+
+      await visit('/');
+
+      expect(activated).toBeInstanceOf(DashboardComponent);
+      expect(activated).not.toBeInstanceOf(HomeDriverComponent);
+      expect(router.url).toBe('/');
+    });
+  });
+
   describe('route declarations', () => {
     const publicPaths = authRoutes.map((route) => route.path);
     const withoutPermission = ['profile', 'profile/sessions', '', '**'];
@@ -503,6 +587,7 @@ describe('app routes', () => {
 
     // Sans session, une route protégée mène à la connexion et non à la page 404
     it.each([
+      '/',
       '/users',
       '/users/new',
       '/vehicles/1',

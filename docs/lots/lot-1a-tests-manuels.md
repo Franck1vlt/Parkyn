@@ -303,8 +303,8 @@ Profil (`/profile`) :
     Attendu : 6 cartes.
 12. En AGENT : observer les cartes.
     Attendu : 5 cartes (celle de la gestion des rôles, `roles:manage`, disparaît).
-13. En DRIVER : observer les cartes.
-    Attendu : la page s'affiche sans erreur ; seules les cartes dont la permission est détenue sont actives (`reservation:create:all`, `user:create`, etc. ne sont pas accordées au DRIVER). À noter si une carte ne correspond pas aux permissions de `GET /auth/me`.
+13. En DRIVER : se connecter, puis observer les cartes de `/profile`.
+    Attendu : après la connexion, le DRIVER arrive sur `/` avec la carte « Mes dernières réservations » (plus de page de refus, voir la section « Accueil du conducteur (2026-12-16) ») ; `/profile` s'affiche sans erreur ; seules les cartes dont la permission est détenue sont actives (`reservation:create:all`, `user:create`, etc. ne sont pas accordées au DRIVER). À noter si une carte ne correspond pas aux permissions de `GET /auth/me`.
 
 Modale « Modifier » (`/users/<id>`, en ADMIN) :
 
@@ -376,3 +376,20 @@ Prévoir un véhicule disponible et une réservation existante sur ce véhicule,
    Attendu : message « Le début ne peut pas être dans le passé. » sous le champ ; aucune requête n'est envoyée.
 10. Choisir un début proche (dans 2 ou 3 minutes), un véhicule, laisser le formulaire ouvert quelques minutes jusqu'à ce que le début soit passé, puis valider.
     Attendu : même message sous le champ début, véhicule choisi oublié ; aucune requête n'est envoyée.
+
+## Accueil du conducteur (2026-12-16)
+
+Trois comptes du même tenant : ADMIN, AGENT, DRIVER. Prévoir un DRIVER avec plus de 5 réservations et un DRIVER sans réservation. Après chaque `docker compose start api`, faire `docker compose restart nginx`.
+
+1. Se connecter en DRIVER avec réservations, arriver sur `/`.
+   Attendu : pas de page de refus ; titre « Accueil » (lisible par un lecteur d'écran seulement) et carte « Mes dernières réservations » ; dans l'onglet Network, `GET /reservations?page=0&size=5&sort=startDate,desc`.
+2. Compter et ordonner les lignes.
+   Attendu : 5 lignes au plus, du début le plus récent au plus ancien ; chaque ligne affiche le véhicule « Marque Modèle (PLAQUE) », la période `jj/mm/aaaa hh:mm → jj/mm/aaaa hh:mm` et le badge de statut.
+3. Cliquer sur une ligne.
+   Attendu : ouverture du détail `/reservations/<id>`.
+4. Se connecter en DRIVER sans réservation.
+   Attendu : « Aucune réservation pour le moment. » et, si le compte peut créer une réservation, le lien « Nouvelle réservation » qui mène au formulaire.
+5. Se connecter en ADMIN, puis en AGENT.
+   Attendu : le tableau de bord habituel, inchangé ; pas de carte « Mes dernières réservations ».
+6. `docker compose stop api`, recharger `/` en DRIVER (session encore valide ou connexion préalable).
+   Attendu : message en ligne « Impossible de charger la liste. Rechargez la page. » et un seul toast.

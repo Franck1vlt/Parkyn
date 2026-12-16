@@ -13,3 +13,12 @@ export const permissionGuard: CanMatchFn = (route) => {
 
 // Empêche `:id` d'absorber `new` quand la route `new` est refusée (le refus tombe alors sur `**`)
 export const notNewSegmentGuard: CanMatchFn = (_route, segments) => segments[1]?.path !== 'new';
+
+// Accueil du conducteur : pas de tableau de bord, mais des réservations à lire
+export const driverHomeGuard: CanMatchFn = () => {
+  const auth = inject(AuthService);
+  return (
+    !auth.hasPermission('dashboard:read:all') &&
+    auth.hasPermission('reservation:read:all', 'reservation:read:own')
+  );
+};

@@ -1,0 +1,54 @@
+<app-header />
+<main class="px-6 py-8 max-w-3xl mx-auto">
+  <h1 class="sr-only">Accueil</h1>
+  <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-1 h-5 bg-orange-600 rounded-full"></span>
+      <h2 class="text-base font-semibold text-gray-800">Mes dernières réservations</h2>
+    </div>
+    @if (loading()) {
+      <p role="status" class="text-center text-gray-400 text-sm py-4">Chargement…</p>
+    } @else if (loadFailed()) {
+      <p data-testid="home-driver-error" class="text-center text-gray-400 text-sm py-4">
+        Impossible de charger la liste. Rechargez la page.
+      </p>
+    } @else if (reservations().length === 0) {
+      <div class="text-center text-gray-300 text-sm py-6">
+        <p>Aucune réservation pour le moment.</p>
+        @if (canCreate()) {
+          <a
+            routerLink="/reservations/new"
+            class="text-orange-600 hover:underline mt-2 inline-block"
+            >Nouvelle réservation</a
+          >
+        }
+      </div>
+    } @else {
+      <ul>
+        @for (r of reservations(); track r.id) {
+          <li class="border-b border-gray-50">
+            <a
+              [routerLink]="['/reservations', r.id]"
+              class="flex items-center justify-between gap-4 py-3 hover:bg-orange-50/40 transition-colors"
+            >
+              <span class="flex flex-col">
+                <span class="text-sm font-medium text-gray-700">{{
+                  vehicleNames().get(r.vehicleId) ?? '—'
+                }}</span>
+                <span class="text-xs text-gray-500"
+                  >{{ r.startDate | date: 'dd/MM/yyyy HH:mm' }} →
+                  {{ r.endDate | date: 'dd/MM/yyyy HH:mm' }}</span
+                >
+              </span>
+              <span
+                class="text-xs font-semibold px-2.5 py-1 rounded-full"
+                [class]="statusClass(r.status)"
+                >{{ statusLabel(r.status) }}</span
+              >
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</main>

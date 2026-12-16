@@ -73,10 +73,14 @@ export class ReservationsService {
     size: number = 10,
     status?: string,
     context?: HttpContext,
+    sort?: string,
   ): Observable<Page<ReservationResponse>> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (status) {
       params = params.set('status', status);
+    }
+    if (sort) {
+      params = params.set('sort', sort);
     }
     return this.http.get<Page<ReservationResponse>>(this.API_URL, { params, context });
   }
