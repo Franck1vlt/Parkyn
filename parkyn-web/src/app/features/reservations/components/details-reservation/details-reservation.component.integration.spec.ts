@@ -246,6 +246,21 @@ describe('DetailsReservationComponent with the real ErrorInterceptor', () => {
       expect(byId('not-found')).toBeNull();
       expect(show).not.toHaveBeenCalled();
     });
+
+    // Dates sans décalage : lues en heure locale, le résultat ne dépend pas du fuseau
+    it('shows the period with times', async () => {
+      await open();
+
+      answerReservation(200, {
+        ...reservation,
+        startDate: '2026-01-10T09:30:00',
+        endDate: '2026-01-12T17:00:00',
+      });
+
+      const text = host.textContent?.replace(/\s+/g, ' ') ?? '';
+      expect(text).toContain('10/01/2026 09:30');
+      expect(text).toContain('12/01/2026 17:00');
+    });
   });
 
   // Ouvre la page et affiche une réservation dans le statut demandé

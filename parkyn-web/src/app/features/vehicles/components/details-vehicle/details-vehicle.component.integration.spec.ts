@@ -260,6 +260,51 @@ describe('DetailsVehicleComponent with the real ErrorInterceptor', () => {
       expect(show).not.toHaveBeenCalled();
     });
 
+    // Dates sans décalage : lues en heure locale, le résultat ne dépend pas du fuseau
+    it('lists reservations with times', async () => {
+      await open();
+
+      httpMock.expectOne(isVehicle).flush(vehicle, { status: 200, statusText: 'OK' });
+      httpMock.expectOne(isReservations).flush(
+        {
+          content: [
+            {
+              id: 'r1',
+              vehicleId: '42',
+              driverId: '9',
+              driverFirstName: 'Jeanne',
+              driverLastName: 'Martin',
+              agentId: '3',
+              agentFirstName: null,
+              agentLastName: null,
+              startDate: '2026-01-10T09:30:00',
+              endDate: '2026-01-12T17:00:00',
+              returnedAt: null,
+              conditionBefore: 'GOOD',
+              mileageStart: 1000,
+              notesBefore: null,
+              conditionAfter: null,
+              mileageEnd: null,
+              damageReported: null,
+              damageDetails: null,
+              notesAfter: null,
+              status: 'UPCOMING',
+              cancelledAt: null,
+              handedOverAt: null,
+            },
+          ],
+          page: { number: 0, size: 10, totalElements: 1, totalPages: 1 },
+        },
+        { status: 200, statusText: 'OK' },
+      );
+      harness.detectChanges();
+
+      const text = host.textContent?.replace(/\s+/g, ' ') ?? '';
+      expect(text).toContain('Jeanne Martin');
+      expect(text).toContain('10/01/2026 09:30');
+      expect(text).toContain('12/01/2026 17:00');
+    });
+
     // La page de détail n'affiche pas de liste de véhicules : aucun appel ne doit la demander
     it('does not request the vehicles list', async () => {
       await open();

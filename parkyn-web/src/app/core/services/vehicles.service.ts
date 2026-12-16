@@ -6,6 +6,12 @@ import { Page } from '../models/page.model';
 
 export type VehicleStatus = 'AVAILABLE' | 'MAINTENANCE' | 'RETIRED';
 
+// Plage horaire (instants ISO) pour ne chercher que les véhicules libres
+export interface VehicleRange {
+  from: string;
+  to: string;
+}
+
 // RESERVED est calculé par l'API (véhicule dehors) : jamais envoyé en écriture
 export type VehicleDisplayedStatus = VehicleStatus | 'RESERVED';
 
@@ -95,11 +101,15 @@ export class VehicleService {
     return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}/status`, request, { context });
   }
 
-  searchVehicles(query: string, context?: HttpContext): Observable<Page<VehicleResponse>> {
-    const params = new HttpParams()
-      .set('search', query)
-      .set('status', 'AVAILABLE')
-      .set('size', '10');
+  searchVehicles(
+    query: string,
+    context?: HttpContext,
+    range?: VehicleRange | null,
+  ): Observable<Page<VehicleResponse>> {
+    let params = new HttpParams().set('search', query).set('status', 'AVAILABLE').set('size', '10');
+    if (range) {
+      params = params.set('from', range.from).set('to', range.to);
+    }
     return this.http.get<Page<VehicleResponse>>(this.API_URL, { params, context });
   }
 }

@@ -51,6 +51,8 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
   beforeEach(async () => {
     // Timers simulés : le header relance ses notifications toutes les 2 minutes
     vi.useFakeTimers();
+    // Horloge fixée avant la création du composant : les dates de 2030 sont dans le futur
+    vi.setSystemTime(new Date(2026, 10, 26, 12, 0));
     consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
     await TestBed.configureTestingModule({
@@ -96,13 +98,18 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
     fixture.debugElement
       .query(By.directive(DriverSelectComponent))
       .componentInstance.onSelect(driver);
+    fill('startDate', options.startDate ?? '2030-01-10T09:30');
+    fill('endDate', options.endDate ?? '2030-01-12T17:00');
+    // Le véhicule est choisi après les dates : changer la période le remet à zéro
     fixture.debugElement
       .query(By.directive(VehicleSelectComponent))
       .componentInstance.onSelect(vehicle);
-    fill('startDate', options.startDate ?? '2030-01-10');
-    fill('endDate', options.endDate ?? '2030-01-12');
     if (options.notesBefore) fill('notesBefore', options.notesBefore);
     fixture.detectChanges();
+  }
+
+  function vehicleInput(): HTMLInputElement {
+    return host().querySelector<HTMLInputElement>('app-vehicle-select input')!;
   }
 
   function submit() {
@@ -217,7 +224,7 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
     answer({ errors: { endDate: ['fin refusée'], startDate: ['début refusé'] } }, 400);
     expect(errorsOf('endDate')).toEqual(['fin refusée']);
 
-    fill('endDate', '2030-01-15');
+    fill('endDate', '2030-01-15T10:00');
     fixture.detectChanges();
 
     expect(errorsOf('endDate')).toEqual([]);
@@ -226,8 +233,8 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
     expect(errorsOf('startDate')).toEqual(['début refusé']);
   });
 
-  it('sends the form values and navigates to the reservations list without toast on a 201', () => {
-    fillAndSubmit();
+  it('sends the local date and time as ISO instants and navigates to the reservations list without toast on a 201', () => {
+    fillAndSubmit({ startDate: '2030-01-10T09:30', endDate: '2030-01-12T17:00' });
 
     const request = httpMock.expectOne(isCreate);
     expect(request.request.body).toEqual({
@@ -236,8 +243,8 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
       driverFirstName: 'Marie',
       driverLastName: 'Martin',
       driverEmail: 'marie.martin@parkyn.app',
-      startDate: '2030-01-10T00:00:00Z',
-      endDate: '2030-01-12T00:00:00Z',
+      startDate: new Date(2030, 0, 10, 9, 30).toISOString(),
+      endDate: new Date(2030, 0, 12, 17, 0).toISOString(),
       notesBefore: '',
     });
     request.flush({ id: 'reservation-1' }, { status: 201, statusText: 'Created' });
@@ -297,24 +304,144 @@ describe('NewReservationComponent with the real ErrorInterceptor', () => {
     expect(host().textContent).not.toContain('Rechercher un agent');
   });
 
-  it('sends the current instant as start when the start date is today', () => {
-    vi.setSystemTime(new Date('2026-11-26T12:00:00Z'));
-
-    fillAndSubmit({ startDate: '2026-11-26', endDate: '2026-11-28' });
-
-    const body = httpMock.expectOne(isCreate).request.body;
-    expect(body.startDate).toMatch(/^2026-11-26T12:00:00(\.000)?Z$/);
-    expect(body.endDate).toBe('2026-11-28T00:00:00Z');
+  it('uses a datetime-local input for start and end', () => {
+    expect(control('startDate').getAttribute('type')).toBe('datetime-local');
+    expect(control('endDate').getAttribute('type')).toBe('datetime-local');
+    expect(control('startDate').value).toBe('');
+    expect(control('endDate').value).toBe('');
   });
 
-  it('sends midnight UTC as start when the start date is in the future', () => {
-    vi.setSystemTime(new Date('2026-11-26T12:00:00Z'));
+  it('keeps the chosen time when start is today', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 12, 0));
 
-    fillAndSubmit({ startDate: '2026-11-27', endDate: '2026-11-28' });
+    fillAndSubmit({ startDate: '2026-11-26T14:00', endDate: '2026-11-26T18:00' });
 
     const body = httpMock.expectOne(isCreate).request.body;
-    expect(body.startDate).toBe('2026-11-27T00:00:00Z');
-    expect(body.endDate).toBe('2026-11-28T00:00:00Z');
+    expect(body.startDate).toBe(new Date(2026, 10, 26, 14, 0).toISOString());
+    expect(body.endDate).toBe(new Date(2026, 10, 26, 18, 0).toISOString());
+  });
+
+  it('sets min on the start field to the current local minute', () => {
+    expect(control('startDate').getAttribute('min')).toBe('2026-11-26T12:00');
+  });
+
+  it('links each date label to its field', () => {
+    const expected: [string, RegExp][] = [
+      ['startDate', /début/i],
+      ['endDate', /fin/i],
+    ];
+    const ids: string[] = [];
+
+    for (const [name, text] of expected) {
+      const id = control(name).id;
+      expect(id, `id du champ ${name}`).not.toBe('');
+      const label = host().querySelector<HTMLLabelElement>(`label[for="${id}"]`);
+      expect(label, `label du champ ${name}`).not.toBeNull();
+      expect(label!.textContent).toMatch(text);
+      ids.push(id);
+    }
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  // Fin égale au début, puis fin avant le début : jamais postérieure
+  it.each<[string, string]>([
+    ['equal to', '2030-01-10T09:30'],
+    ['before', '2030-01-10T08:00'],
+  ])(
+    'blocks submit and explains when end is not after start (end %s start)',
+    (_label: string, endDate: string) => {
+      fillAndSubmit({ startDate: '2030-01-10T09:30', endDate });
+      fixture.detectChanges();
+
+      expect(httpMock.match(isCreate)).toHaveLength(0);
+      expect(errorsOf('endDate')).toEqual(['La fin doit être après le début.']);
+      expect(control('endDate').getAttribute('aria-invalid')).toBe('true');
+      expect(errorsOf('startDate')).toEqual([]);
+      expect(control('startDate').getAttribute('aria-invalid')).not.toBe('true');
+      expect(show).not.toHaveBeenCalled();
+    },
+  );
+
+  it('blocks submit and explains when start is in the past', () => {
+    fillAndSubmit({ startDate: '2026-11-26T11:00', endDate: '2026-11-26T15:00' });
+    fixture.detectChanges();
+
+    expect(httpMock.match(isCreate)).toHaveLength(0);
+    expect(errorsOf('startDate')).toEqual(['Le début ne peut pas être dans le passé.']);
+    expect(control('startDate').getAttribute('aria-invalid')).toBe('true');
+    expect(errorsOf('endDate')).toEqual([]);
+    expect(control('endDate').getAttribute('aria-invalid')).not.toBe('true');
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  // Chaque message disparaît dès que son champ reçoit une valeur valide
+  it.each<[string, string, string, string, string]>([
+    ['start', 'startDate', '2026-11-26T11:00', '2026-11-26T15:00', '2026-11-26T13:00'],
+    ['end', 'endDate', '2030-01-10T09:30', '2030-01-10T09:30', '2030-01-10T17:00'],
+  ])(
+    'clears the date message once the %s field is fixed',
+    (_label: string, field: string, startDate: string, endDate: string, fixedValue: string) => {
+      fillAndSubmit({ startDate, endDate });
+      fixture.detectChanges();
+      expect(errorsOf(field)).toHaveLength(1);
+
+      fill(field, fixedValue);
+      fixture.detectChanges();
+
+      expect(errorsOf(field)).toEqual([]);
+      expect(control(field).getAttribute('aria-invalid')).not.toBe('true');
+      expect(control(field).getAttribute('aria-describedby')).toBeNull();
+    },
+  );
+
+  // Saisie dans le champ du sélecteur, puis attente du debounce de 300 ms
+  async function searchVehicle(query: string): Promise<TestRequest> {
+    const input = vehicleInput();
+    input.value = query;
+    input.dispatchEvent(new Event('input'));
+    await vi.advanceTimersByTimeAsync(300);
+    fixture.detectChanges();
+    return httpMock.expectOne(
+      (r: HttpRequest<unknown>) =>
+        r.method === 'GET' &&
+        r.url === `${environment.apiUrl}/vehicles` &&
+        r.params.get('search') === query,
+    );
+  }
+
+  it('passes the range to the vehicle selector when both dates are valid', async () => {
+    fill('startDate', '2030-01-10T09:30');
+    fill('endDate', '2030-01-12T17:00');
+    fixture.detectChanges();
+
+    const request = await searchVehicle('cl');
+
+    expect(request.request.params.get('from')).toBe(new Date(2030, 0, 10, 9, 30).toISOString());
+    expect(request.request.params.get('to')).toBe(new Date(2030, 0, 12, 17, 0).toISOString());
+    request.flush({ content: [] });
+  });
+
+  it('sends no range to the vehicle selector while a date is missing', async () => {
+    fill('startDate', '2030-01-10T09:30');
+    fixture.detectChanges();
+
+    const request = await searchVehicle('cl');
+
+    expect(request.request.params.has('from')).toBe(false);
+    expect(request.request.params.has('to')).toBe(false);
+    request.flush({ content: [] });
+  });
+
+  it('resets the selected vehicle when the range changes', () => {
+    fillForm();
+    expect(fixture.componentInstance.reservationForm.value.vehicleId).toBe('vehicle-1');
+    expect(vehicleInput().value).toBe('Renault Clio (AB-123-CD)');
+
+    fill('endDate', '2030-01-12T18:00');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.reservationForm.value.vehicleId).toBe('');
+    expect(vehicleInput().value).toBe('');
   });
 
   it.each<[string, number, object | string | null]>([

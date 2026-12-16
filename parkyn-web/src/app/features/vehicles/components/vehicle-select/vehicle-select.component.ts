@@ -1,7 +1,11 @@
 import { NgFor, NgIf } from '@angular/common';
-import { Component, EventEmitter, OnDestroy, OnInit, Output, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { VehicleResponse, VehicleService } from '../../../../core/services/vehicles.service';
+import {
+  VehicleRange,
+  VehicleResponse,
+  VehicleService,
+} from '../../../../core/services/vehicles.service';
 import {
   describeHttpError,
   httpErrorContext,
@@ -47,6 +51,8 @@ export class VehicleSelectComponent implements OnInit, OnDestroy {
   activeIndex = signal(-1);
   readonly listboxId = createListboxId('vehicle');
 
+  // Plage horaire de la réservation ; sans plage complète, aucun filtre de disponibilité
+  @Input() range: VehicleRange | null = null;
   @Output() vehicleChange = new EventEmitter<string>();
   @Output() vehicleSelected = new EventEmitter<VehicleResponse>();
 
@@ -54,6 +60,17 @@ export class VehicleSelectComponent implements OnInit, OnDestroy {
     private vehiclesService: VehicleService,
     private toastService: ToastService,
   ) {}
+
+  // Efface le choix affiché (la plage a changé : le véhicule n'est peut-être plus libre)
+  reset(): void {
+    this.selectedVehicleName = '';
+    this.lastQuery = null;
+    this.filteredVehicles.set([]);
+    this.activeIndex.set(-1);
+    this.isLoading.set(false);
+    this.hasSearchError.set(false);
+    this.hasNoResult.set(false);
+  }
 
   ngOnInit(): void {
     this.searchSubject
@@ -73,7 +90,7 @@ export class VehicleSelectComponent implements OnInit, OnDestroy {
         }),
         switchMap((query) =>
           this.vehiclesService
-            .searchVehicles(query, httpErrorContext('search-vehicles'))
+            .searchVehicles(query, httpErrorContext('search-vehicles'), this.range)
             // L'erreur est gérée ici pour que le flux de recherche reste actif
             .pipe(catchError((error: unknown) => this.onSearchError(error))),
         ),

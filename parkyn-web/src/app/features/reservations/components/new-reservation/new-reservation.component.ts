@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { HeaderComponent } from '../../../../core/components/header/header.component';
 import { InlineErrorComponent } from '../../../../core/components/inline-error/inline-error.component';
 import { Router, RouterLink } from '@angular/router';
@@ -7,7 +7,8 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { DriverSelectComponent } from '../driver-select/driver-select.component';
 import { UserResponse } from '../../../../core/services/users.service';
 import { VehicleSelectComponent } from '../../../vehicles/components/vehicle-select/vehicle-select.component';
-import { VehicleResponse } from '../../../../core/services/vehicles.service';
+import { VehicleRange, VehicleResponse } from '../../../../core/services/vehicles.service';
+import { localInputToIso, toLocalInputValue } from '../../../../core/utils/local-datetime';
 import { ReservationsService } from '../../../../core/services/reservations.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -22,15 +23,6 @@ import {
 
 // Champs du formulaire qui ont leur zone d'erreur ; toute autre clé va dans l'alerte du haut
 const SERVER_FIELDS: readonly string[] = ['startDate', 'endDate', 'notesBefore'];
-
-// Date de début à envoyer : l'instant présent si c'est aujourd'hui (date locale), sinon minuit UTC
-function toStartInstant(startDate: string): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const today = `${now.getFullYear()}-${month}-${day}`;
-  return startDate === today ? now.toISOString() : `${startDate}T00:00:00Z`;
-}
 
 @Component({
   selector: 'app-new-reservation',
@@ -53,6 +45,13 @@ export class NewReservationComponent {
   serverErrors = signal<Record<string, string[]>>({});
   // Messages de l'alerte du haut : 400 illisible, clés inconnues, erreurs globales
   alertMessages = signal<string[]>([]);
+  // Erreurs des dates calculées côté client, par champ
+  dateErrors = signal<Record<string, string[]>>({});
+  // Plage transmise au sélecteur de véhicule ; null tant que les deux dates ne sont pas valides
+  range = signal<VehicleRange | null>(null);
+  // Plus petit début accepté : la minute courante, lue à la création
+  readonly minStart = toLocalInputValue(new Date());
+  private readonly vehicleSelect = viewChild(VehicleSelectComponent);
 
   constructor(
     private fb: FormBuilder,
@@ -74,6 +73,36 @@ export class NewReservationComponent {
     for (const field of SERVER_FIELDS) {
       this.reservationForm.get(field)!.valueChanges.subscribe(() => this.clearServerErrors(field));
     }
+
+    for (const field of ['startDate', 'endDate']) {
+      this.reservationForm.get(field)!.valueChanges.subscribe(() => this.onDatesChanged());
+    }
+  }
+
+  // Recalcule les erreurs et la plage ; si la plage change, le véhicule choisi est oublié
+  private onDatesChanged() {
+    // Lecture sur les contrôles : la valeur du groupe n'est pas encore à jour pendant valueChanges
+    const startDate: string = this.reservationForm.get('startDate')!.value;
+    const endDate: string = this.reservationForm.get('endDate')!.value;
+    const errors: Record<string, string[]> = {};
+    if (startDate && startDate < toLocalInputValue(new Date())) {
+      errors['startDate'] = ['Le début ne peut pas être dans le passé.'];
+    }
+    if (startDate && endDate && endDate <= startDate) {
+      errors['endDate'] = ['La fin doit être après le début.'];
+    }
+    this.dateErrors.set(errors);
+
+    const previous = this.range();
+    const next =
+      startDate && endDate && Object.keys(errors).length === 0
+        ? { from: localInputToIso(startDate), to: localInputToIso(endDate) }
+        : null;
+    if (next?.from === previous?.from && next?.to === previous?.to) return;
+
+    this.range.set(next);
+    this.reservationForm.patchValue({ vehicleId: '' });
+    this.vehicleSelect()?.reset();
   }
 
   onDriverSelected(driver: UserResponse) {
@@ -92,7 +121,7 @@ export class NewReservationComponent {
   }
 
   onSubmit() {
-    if (this.reservationForm.invalid) return;
+    if (this.reservationForm.invalid || Object.keys(this.dateErrors()).length > 0) return;
 
     this.isSubmitting = true;
     this.serverErrors.set({});
@@ -106,8 +135,8 @@ export class NewReservationComponent {
       driverFirstName: formValue.driverFirstName,
       driverLastName: formValue.driverLastName,
       driverEmail: formValue.driverEmail,
-      startDate: toStartInstant(formValue.startDate),
-      endDate: `${formValue.endDate}T00:00:00Z`,
+      startDate: localInputToIso(formValue.startDate),
+      endDate: localInputToIso(formValue.endDate),
       notesBefore: formValue.notesBefore ?? '',
     };
 
@@ -123,7 +152,7 @@ export class NewReservationComponent {
   }
 
   fieldErrors(field: string): string[] {
-    return this.serverErrors()[field] ?? [];
+    return [...(this.dateErrors()[field] ?? []), ...(this.serverErrors()[field] ?? [])];
   }
 
   private showServerError(error: HttpErrorResponse) {

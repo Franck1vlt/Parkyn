@@ -176,6 +176,30 @@ describe('VehicleSelectComponent with the real ErrorInterceptor', () => {
     drainUnhandledErrors();
   });
 
+  it('sends the range as from and to when searching', async () => {
+    const range = { from: '2030-01-10T08:30:00.000Z', to: '2030-01-12T16:00:00.000Z' };
+    fixture.componentRef.setInput('range', range);
+
+    await search('cl');
+
+    const request = httpMock.expectOne(isSearch('cl'));
+    expect(request.request.params.get('from')).toBe(range.from);
+    expect(request.request.params.get('to')).toBe(range.to);
+    expect(request.request.params.get('status')).toBe('AVAILABLE');
+    expect(request.request.params.get('size')).toBe('10');
+    request.flush({ content: [clio] });
+  });
+
+  it('sends neither from nor to without a complete range', async () => {
+    await search('cl');
+
+    const request = httpMock.expectOne(isSearch('cl'));
+    expect(request.request.params.has('from')).toBe(false);
+    expect(request.request.params.has('to')).toBe(false);
+    expect(request.request.params.get('status')).toBe('AVAILABLE');
+    request.flush({ content: [clio] });
+  });
+
   it('shows the results without any error text when the search succeeds', async () => {
     await search('cl');
 

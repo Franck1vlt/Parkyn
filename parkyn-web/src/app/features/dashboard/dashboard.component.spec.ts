@@ -290,6 +290,22 @@ describe('DashboardComponent error display', () => {
     expect(anyZoneError()).toBeNull();
   });
 
+  // Dates sans décalage : lues en heure locale, le résultat ne dépend pas du fuseau
+  it('shows reservation dates with times', () => {
+    asRole('ADMIN');
+    start();
+    const data = dashboardData(true);
+    data.latestReservations[0].startDate = '2026-01-10T09:30:00';
+    data.latestReservations[0].endDate = '2026-01-12T17:00:00';
+    answerDashboard(data);
+    answerVehicles(vehiclesPage([vehicle()]));
+
+    const row = zone('Dernières réservations')!.querySelectorAll('tbody tr')[0];
+    const cells = row.querySelectorAll('td');
+    expect(cells[3].textContent?.trim()).toBe('10/01/2026 09:30');
+    expect(cells[4].textContent?.trim()).toBe('12/01/2026 17:00');
+  });
+
   // Le bloc affiché suit les données reçues : l'AGENT lit aussi le tableau de bord, sans le bloc des agents
   it('shows the agents block and not the personal stats when the response carries the agents counts', () => {
     asRole('ADMIN');

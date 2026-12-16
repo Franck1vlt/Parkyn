@@ -187,6 +187,25 @@ describe('ReservationsComponent error display', () => {
     expect(loadError()).toBeNull();
   });
 
+  // Dates sans décalage : lues en heure locale, le résultat ne dépend pas du fuseau
+  it('shows start and end with the time', () => {
+    start();
+    answerList({
+      content: [
+        {
+          ...reservation('r1'),
+          startDate: '2026-01-10T09:30:00',
+          endDate: '2026-01-12T17:00:00',
+        },
+      ],
+      page: { number: 0, size: 10, totalElements: 1, totalPages: 1 },
+    });
+
+    const cells = dataRows()[0].querySelectorAll('td');
+    expect(cells[4].textContent?.trim()).toBe('10/01/2026 09:30');
+    expect(cells[5].textContent?.trim()).toBe('12/01/2026 17:00');
+  });
+
   // Page d'une seule réservation dans le statut demandé, sans date de retour
   function pageWithStatus(status: string): Page<ReservationResponse> {
     return {

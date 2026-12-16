@@ -350,3 +350,24 @@ Remplace l'étape 7 de F9 : l'option « Réservé » du filtre des véhicules re
    Attendu : « Disponible » (carte et détail).
 9. Dans l'onglet Network, modifier le statut d'un véhicule.
    Attendu : le `PATCH` n'envoie jamais `RESERVED`.
+
+## Heures de la réservation (2026-12-16)
+
+Prévoir un véhicule disponible et une réservation existante sur ce véhicule, pour une plage connue. Après chaque `docker compose start api`, faire `docker compose restart nginx`.
+
+1. Ouvrir `/reservations/new`.
+   Attendu : début et fin sont deux champs date et heure, vides au départ.
+2. Saisir une date et une heure de début, puis de fin, choisir un véhicule et valider.
+   Attendu : la réservation est créée ; dans l'onglet Network, `start_date` et `end_date` sont envoyés en ISO (heure locale convertie en UTC, secondes à 00).
+3. Ouvrir `/reservations`, le détail de la réservation, le détail du véhicule et le tableau de bord.
+   Attendu : les dates s'affichent `jj/mm/aaaa hh:mm` ; « Retourné le … » reste en date seule.
+4. Saisir une fin avant le début.
+   Attendu : message « La fin doit être après le début. » ; aucune requête n'est envoyée à la validation.
+5. Saisir un début dans le passé.
+   Attendu : message « Le début ne peut pas être dans le passé. » ; aucune requête envoyée.
+6. Saisir la plage d'une réservation existante sur le véhicule A, puis ouvrir le sélecteur de véhicule.
+   Attendu : le véhicule A n'est plus proposé ; un véhicule libre sur cette plage l'est (la requête `GET /vehicles` contient `from` et `to`).
+7. Choisir un véhicule, puis changer une des deux dates.
+   Attendu : le véhicule choisi est vidé et la recherche se relance sur la nouvelle plage.
+8. Créer une réservation dont le début est dans 2 jours, puis ouvrir le détail du véhicule.
+   Attendu : le véhicule reste « Disponible » ; le bouton « Remettre les clés » n'apparaît qu'à partir de l'heure de début.

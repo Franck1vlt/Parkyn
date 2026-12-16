@@ -25,8 +25,8 @@
                 {{ vehicleNames().get(r.vehicleId) ?? '—' }}
               </td>
               <td class="py-3 text-gray-600">{{ r.driverFirstName }} {{ r.driverLastName }}</td>
-              <td class="py-3 text-gray-500">{{ r.startDate | date: 'dd/MM/yyyy' }}</td>
-              <td class="py-3 text-gray-500">{{ r.endDate | date: 'dd/MM/yyyy' }}</td>
+              <td class="py-3 text-gray-500">{{ r.startDate | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td class="py-3 text-gray-500">{{ r.endDate | date: 'dd/MM/yyyy HH:mm' }}</td>
             </tr>
           } @empty {
             @if (!loadFailed()) {
