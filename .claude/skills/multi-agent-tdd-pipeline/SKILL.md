@@ -36,7 +36,7 @@ Hors de ces deux points, tu t'arrêtes seulement si une boucle échoue deux fois
 1. Crée les signatures minimales listées (corps vide ou `throw new UnsupportedOperationException()`), sans aucune logique, pour que les tests compilent.
 2. Lance chaque test annoncé :
    - backend : `cd parkyn-api && ./mvnw test -Dtest=...` (Docker doit tourner) ;
-   - frontend : `cd parkyn-web && export PATH="/c/Users/valmo/.nvm/versions/node/v$(tr -d '\r\n' < .nvmrc)/bin:$PATH" && npm test -- --watch=false`.
+   - frontend : `cd parkyn-web && npm run test:ci`.
 3. Compare test par test le rouge obtenu au rouge annoncé, dans un tableau `Test | Rouge annoncé | Rouge obtenu | Conforme`.
    - Un test déjà vert, une erreur de compilation ou un échec pour une autre raison (`400` au lieu de `401`, etc.) n'est pas conforme.
    - Non conforme → retour à test-writer avec l'écart, sans m'arrêter. Si c'est le plan qui est faux, retour à test-planner puis reprends depuis l'étape 2.

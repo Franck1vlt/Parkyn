@@ -24,10 +24,10 @@ Si on te transmet un plan de tests validé, fais ces vérifications avant la rel
 1. **Tests figés** : les tests validés ont été indexés avec `git add` à la fin de l'étape 3. Vérifie qu'ils n'ont pas bougé depuis :
    - `git diff --stat -- '*/src/test/*' '*.spec.ts'` doit être vide ;
    - `git status --porcelain -- '*/src/test/*' '*.spec.ts'` ne doit montrer aucun fichier `??` (test ajouté après coup).
-   Toute modification de test est **bloquante**.
+     Toute modification de test est **bloquante**.
 2. **Tests verts** : lance les tests de la tâche, puis la suite complète du côté concerné pour détecter les régressions.
    - Backend : `cd parkyn-api && ./mvnw clean test` (un test : `-Dtest=NomDuTest`). Docker doit tourner.
-   - Frontend : `cd parkyn-web && export PATH="/c/Users/valmo/.nvm/versions/node/v24.15.0/bin:$PATH" && npm test -- --watch=false`.
+   - Frontend : `cd parkyn-web && npm run test:ci`.
    - Note le nombre de tests passés, échoués et ignorés. Un échec est bloquant.
 3. **Tâche terminée** : chaque cas du plan correspond à un test présent et vert, et le comportement demandé est entièrement livré.
 
@@ -66,6 +66,7 @@ Si on te transmet un plan de tests validé, fais ces vérifications avant la rel
 ## Format de réponse
 
 Commence par une ligne de verdict :
+
 - `Validé` : tests verts, tests figés, tâche terminée, aucun constat bloquant ni important ;
 - `À reprendre` : constats à renvoyer à `code-writer` ;
 - `Bloqué : décision de Franck nécessaire` : un test semble faux, un invariant est en jeu ou le plan ne couvre pas le besoin.

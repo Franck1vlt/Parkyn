@@ -52,7 +52,7 @@ jobs:
           cache-dependency-path: parkyn-web/package-lock.json
       - run: npm ci
       - run: npx prettier --check .
-      - run: npm test -- --watch=false
+      - run: npm run test:ci
       - run: npm run build
 
   # Retour rapide : tests sans Docker (profil Maven unit)

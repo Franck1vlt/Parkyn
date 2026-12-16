@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Sans jq (absent de Git Bash) : extrait "file_path" et convertit les \\ Windows en /
 # Fichiers sensibles (sécurité, accès, infra, dépendances) : force une validation de Franck avant l'édition.
-f=$(sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
-f="${f//\\\\//}"
-f="${f//\\//}"
+source "$CLAUDE_PROJECT_DIR/.claude/hooks/lib.sh"
+f=$(file_path)
 lower=$(printf '%s' "$f" | tr '[:upper:]' '[:lower:]')
 
 category=""

@@ -2,9 +2,8 @@
 # Limite les fichiers qu'un sous-agent peut écrire. Usage : guard-agent-paths.sh tests|code|docs
 mode="$1"
 # Sans jq (absent de Git Bash) : extrait "file_path" et convertit les \\ Windows en /
-f=$(sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
-f="${f//\\\\//}"
-f="${f//\\//}"
+source "$CLAUDE_PROJECT_DIR/.claude/hooks/lib.sh"
+f=$(file_path)
 [ -z "$f" ] && exit 0
 
 deny() { echo "$1" >&2; exit 2; }
