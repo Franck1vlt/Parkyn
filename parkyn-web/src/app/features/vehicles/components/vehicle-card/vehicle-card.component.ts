@@ -17,11 +17,12 @@ export class VehicleCardComponent {
   get statusLabel(): string {
     const labels: Record<string, string> = {
       AVAILABLE: 'Disponible',
-      RESERVED: 'Réservé',
+      RESERVED: "En cours d'utilisation",
       MAINTENANCE: 'Maintenance',
       RETIRED: 'Retiré',
     };
-    return labels[this.vehicle.status] ?? this.vehicle.status;
+    // Statut inconnu de l'API : texte par défaut, jamais la valeur brute
+    return labels[this.vehicle.status] ?? 'Statut inconnu';
   }
 
   get statusClass(): string {
@@ -31,6 +32,10 @@ export class VehicleCardComponent {
       MAINTENANCE: 'text-xs font-semibold px-2.5 py-1 rounded-full bg-orange-100 text-orange-700',
       RETIRED: 'text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-500',
     };
-    return classes[this.vehicle.status] ?? '';
+    // Statut inconnu : badge gris neutre
+    return (
+      classes[this.vehicle.status] ??
+      'text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-500'
+    );
   }
 }

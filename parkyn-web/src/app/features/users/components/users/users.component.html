@@ -9,7 +9,7 @@
     </div>
     <div class="flex items-center gap-3">
       <!-- Filtre statut -->
-      @if (isAdmin) {
+      @if (canAssignRoles) {
         <select
           (change)="onStatusChange($event)"
           class="bg-white-700 text-black text-sm border-blue-500 rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5"
@@ -21,12 +21,14 @@
         </select>
       }
       <!-- Bouton nouveau utilisateur -->
-      <button
-        type="button"
-        class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
-      >
-        <a routerLink="/users/new">Nouvel utilisateur</a>
-      </button>
+      @if (canCreate) {
+        <button
+          type="button"
+          class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+        >
+          <a routerLink="/users/new">Nouvel utilisateur</a>
+        </button>
+      }
     </div>
   </div>
 
@@ -112,26 +114,34 @@
         }
       </tbody>
     </table>
+    @if (loadFailed()) {
+      <!-- Échec du chargement : message en ligne sous les en-têtes -->
+      <p data-testid="users-load-error" class="px-4 py-6 text-sm text-gray-500">
+        Impossible de charger la liste. Rechargez la page.
+      </p>
+    }
   </div>
 
-  <!-- Pagination -->
-  <div class="flex items-center justify-between mt-6 text-sm text-black">
-    <span>{{ page()?.page?.totalElements ?? 0 }} résultats</span>
-    <div class="flex gap-2">
-      <button
-        (click)="goTo(currentPage() - 1)"
-        [disabled]="currentPage() === 0"
-        class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
-      >
-        Previous
-      </button>
-      <button
-        (click)="goTo(currentPage() + 1)"
-        [disabled]="currentPage() === (page()?.page?.totalPages ?? 1) - 1"
-        class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
-      >
-        Next
-      </button>
+  @if (!loadFailed()) {
+    <!-- Pagination -->
+    <div class="flex items-center justify-between mt-6 text-sm text-black">
+      <span>{{ page()?.page?.totalElements ?? 0 }} résultats</span>
+      <div class="flex gap-2">
+        <button
+          (click)="goTo(currentPage() - 1)"
+          [disabled]="currentPage() === 0"
+          class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+        >
+          Previous
+        </button>
+        <button
+          (click)="goTo(currentPage() + 1)"
+          [disabled]="currentPage() === (page()?.page?.totalPages ?? 1) - 1"
+          class="text-white bg-warning box-border border border-transparent hover:bg-warning-strong focus:ring-4 focus:ring-warning-medium shadow-xs font-medium leading-5 rounded-xl text-sm px-4 py-2.5 focus:outline-none"
+        >
+          Next
+        </button>
+      </div>
     </div>
-  </div>
+  }
 </div>

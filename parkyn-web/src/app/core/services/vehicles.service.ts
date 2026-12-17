@@ -1,10 +1,19 @@
 import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Page } from '../models/page.model';
 
-export type VehicleStatus = 'AVAILABLE' | 'RESERVED' | 'MAINTENANCE' | 'RETIRED';
+export type VehicleStatus = 'AVAILABLE' | 'MAINTENANCE' | 'RETIRED';
+
+// Plage horaire (instants ISO) pour ne chercher que les véhicules libres
+export interface VehicleRange {
+  from: string;
+  to: string;
+}
+
+// RESERVED est calculé par l'API (véhicule dehors) : jamais envoyé en écriture
+export type VehicleDisplayedStatus = VehicleStatus | 'RESERVED';
 
 export interface VehicleRequest {
   plateNumber: string;
@@ -38,7 +47,7 @@ export interface VehicleResponse {
   year: number;
   mileageKM: number;
   condition: string;
-  status: VehicleStatus;
+  status: VehicleDisplayedStatus;
   commissionedAt: string;
   createdAt: string;
 }
@@ -55,39 +64,52 @@ export class VehicleService {
     page: number = 0,
     size: number = 10,
     status?: string,
+    context?: HttpContext,
   ): Observable<Page<VehicleResponse>> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (status) {
       params = params.set('status', status);
     }
-    return this.http.get<Page<VehicleResponse>>(this.API_URL, { params });
+    return this.http.get<Page<VehicleResponse>>(this.API_URL, { params, context });
   }
 
-  addVehicle(request: VehicleRequest): Observable<VehicleResponse> {
-    return this.http.post<VehicleResponse>(this.API_URL, request);
+  addVehicle(request: VehicleRequest, context?: HttpContext): Observable<VehicleResponse> {
+    return this.http.post<VehicleResponse>(this.API_URL, request, { context });
   }
 
-  getVehicleById(id: string): Observable<VehicleResponse> {
-    return this.http.get<VehicleResponse>(`${this.API_URL}/${id}`);
+  getVehicleById(id: string, context?: HttpContext): Observable<VehicleResponse> {
+    return this.http.get<VehicleResponse>(`${this.API_URL}/${id}`, { context });
   }
 
-  updateVehicleById(id: string, request: VehicleUpdateRequest): Observable<VehicleResponse> {
-    return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}`, request);
+  updateVehicleById(
+    id: string,
+    request: VehicleUpdateRequest,
+    context?: HttpContext,
+  ): Observable<VehicleResponse> {
+    return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}`, request, { context });
   }
 
-  deleteVehicleById(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/${id}`);
+  deleteVehicleById(id: string, context?: HttpContext): Observable<void> {
+    return this.http.delete<void>(`${this.API_URL}/${id}`, { context });
   }
 
-  updateVehicleStatus(id: string, request: VehicleStatusRequest): Observable<VehicleResponse> {
-    return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}/status`, request);
+  updateVehicleStatus(
+    id: string,
+    request: VehicleStatusRequest,
+    context?: HttpContext,
+  ): Observable<VehicleResponse> {
+    return this.http.patch<VehicleResponse>(`${this.API_URL}/${id}/status`, request, { context });
   }
 
-  searchVehicles(query: string): Observable<Page<VehicleResponse>> {
-    const params = new HttpParams()
-      .set('search', query)
-      .set('status', 'AVAILABLE')
-      .set('size', '10');
-    return this.http.get<Page<VehicleResponse>>(this.API_URL, { params });
+  searchVehicles(
+    query: string,
+    context?: HttpContext,
+    range?: VehicleRange | null,
+  ): Observable<Page<VehicleResponse>> {
+    let params = new HttpParams().set('search', query).set('status', 'AVAILABLE').set('size', '10');
+    if (range) {
+      params = params.set('from', range.from).set('to', range.to);
+    }
+    return this.http.get<Page<VehicleResponse>>(this.API_URL, { params, context });
   }
 }

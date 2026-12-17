@@ -1,4 +1,4 @@
-# ParkynWeb
+# Parkyn
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.8.
 
@@ -43,6 +43,20 @@ To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use th
 ```bash
 ng test
 ```
+
+## Commandes et CI
+
+Node : version de `.nvmrc` (Node 24, `nvm use`).
+
+```bash
+npm ci                     # installation
+npm start                  # serveur de dev (proxy vers l'API)
+npm test                   # tests (Vitest)
+npx prettier --check .     # format
+npm run build              # build de production
+```
+
+Le job `frontend` de `.github/workflows/cicd.yml` enchaîne `npm ci`, `prettier --check .`, `npm test -- --watch=false` et `npm run build`. Le build avertit d'un dépassement de budget (bundle initial 536,55 kB pour 500 kB) sans échouer.
 
 ## Running end-to-end tests
 

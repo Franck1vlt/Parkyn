@@ -1,4 +1,4 @@
-import { Component, computed, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal } from '@angular/core';
 import { AuthService } from '../../services/auth.service';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
@@ -14,7 +14,6 @@ import { NotificationResponse, NotificationService } from '../../services/notifi
 export class HeaderComponent implements OnInit {
   isProfileOpen = false;
   isMenuOpen = false;
-  notifications = signal<NotificationResponse[]>([]);
   isNotificationsOpen = signal(false);
 
   constructor(
@@ -23,12 +22,30 @@ export class HeaderComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.loadNotifications();
-    setInterval(() => this.loadNotifications(), 120000);
+    // Le minuteur vit dans le service : il survit au header
+    this.notificationService.start();
+  }
+
+  // État partagé lu depuis le service
+  get notifications() {
+    return this.notificationService.notifications;
+  }
+
+  get notificationsLoadFailed() {
+    return this.notificationService.loadFailed;
+  }
+
+  get unreadCount() {
+    return this.notificationService.unreadCount;
   }
 
   get currentUser() {
     return this.auth.currentUser;
+  }
+
+  // Vrai si le profil a au moins une de ces permissions (sert à afficher les liens)
+  can(...permissions: string[]): boolean {
+    return this.auth.hasPermission(...permissions);
   }
 
   get initials(): string {
@@ -49,16 +66,11 @@ export class HeaderComponent implements OnInit {
     this.auth.logout();
   }
 
-  unreadCount = computed(() => this.notifications().filter((n) => !n.isRead).length);
-
-  loadNotifications() {
-    this.notificationService.getUserNotifications().subscribe((n) => this.notifications.set(n));
-  }
-
   toggleNotifications() {
     this.isNotificationsOpen.set(!this.isNotificationsOpen());
     if (this.isNotificationsOpen()) {
-      this.loadNotifications();
+      // La réouverture du menu retente un chargement, même après un 403
+      this.notificationService.load();
     }
   }
 
@@ -72,17 +84,13 @@ export class HeaderComponent implements OnInit {
   }
 
   markAllAsRead() {
-    this.notificationService.markAllAsRead().subscribe(() => {
-      this.notifications.update(n => n.map(notif => ({ ...notif, isRead: true })));
-    });
+    // Le service met l'état à jour ; en cas d'échec, l'intercepteur affiche le toast
+    this.notificationService.markAllAsRead().subscribe({ error: () => {} });
   }
 
   markAsRead(notification: NotificationResponse) {
     if (notification.isRead) return;
-    this.notificationService.markAsRead(notification.id).subscribe(() => {
-      this.notifications.update((n) =>
-        n.map((notif) => (notif.id === notification.id ? { ...notif, isRead: true } : notif)),
-      );
-    });
+    // Le service met l'état à jour ; en cas d'échec, l'intercepteur affiche le toast
+    this.notificationService.markAsRead(notification.id).subscribe({ error: () => {} });
   }
 }

@@ -11,8 +11,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication
 public class ParkynApiApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(ParkynApiApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(ParkynApiApplication.class, args);
+    }
 }

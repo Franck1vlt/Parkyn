@@ -27,7 +27,7 @@ export class ProfileComponent {
   }
 
   get userRole(): string {
-    const role = this.auth.getRole();
+    const role = this.auth.currentUser?.role;
     if (!role) return '';
     return `${role}`.toUpperCase();
   }
@@ -36,6 +36,11 @@ export class ProfileComponent {
     const email = this.auth.getEmail();
     if (!email) return '';
     return `${email}`.toLowerCase();
+  }
+
+  get tenantName(): string | null {
+    // Nom d'organisation nettoyé, ou null s'il est absent ou vide
+    return this.auth.currentUser?.tenant_name?.trim() || null;
   }
 
   get roleAccentColor(): string {
@@ -57,37 +62,37 @@ export class ProfileComponent {
   }
 
   get permissions() {
-    const role = this.auth.getRole();
+    // Chaque carte dépend d'une permission réelle du profil, pas du rôle
     return [
       {
         label: 'Gestion des véhicules',
         description: 'Consulter, ajouter, modifier, supprimer',
-        allowed: role === 'ADMIN' || role === 'AGENT',
+        allowed: this.auth.hasPermission('vehicle:update'),
       },
       {
         label: 'Gestion des réservations',
         description: 'Créer et clôturer des réservations',
-        allowed: role === 'ADMIN' || role === 'AGENT',
+        allowed: this.auth.hasPermission('reservation:create:all'),
       },
       {
         label: 'Gestion des utilisateurs',
         description: 'Créer et gérer les utilisateurs',
-        allowed: role === 'ADMIN',
+        allowed: this.auth.hasPermission('user:create'),
       },
       {
         label: 'Gestion des conducteurs',
         description: 'Créer et modifier les conducteurs',
-        allowed: role === 'ADMIN' || role === 'AGENT',
+        allowed: this.auth.hasPermission('user:update'),
       },
       {
         label: 'Réactiver les utilisateurs',
         description: "Réactiver les comptes d'utilisateurs désactivés",
-        allowed: role === 'ADMIN',
+        allowed: this.auth.hasPermission('user:status:update'),
       },
       {
         label: 'Administration',
         description: 'Accès complet à toutes les fonctionnalités',
-        allowed: role === 'ADMIN',
+        allowed: this.auth.hasPermission('roles:manage'),
       },
     ];
   }

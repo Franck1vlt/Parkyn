@@ -1,0 +1,279 @@
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { environment } from '../../../../../environments/environment';
+import { UserResponse } from '../../../../core/services/users.service';
+import { DriverSelectComponent } from './driver-select.component';
+
+describe('DriverSelectComponent accessibility', () => {
+  const driversUrl = `${environment.apiUrl}/users/drivers`;
+  const DEBOUNCE_MS = 200;
+  const marie = { id: 'driver-1', firstname: 'Marie', lastname: 'Martin' } as UserResponse;
+  const paul = { id: 'driver-2', firstname: 'Paul', lastname: 'Durand' } as UserResponse;
+  let fixture: ComponentFixture<DriverSelectComponent>;
+  let httpMock: HttpTestingController;
+
+  const isSearch = (query: string) => (r: HttpRequest<unknown>) =>
+    r.method === 'GET' && r.url === driversUrl && r.params.get('search') === query;
+
+  beforeEach(async () => {
+    // Timers simulés : le debounce de la recherche
+    vi.useFakeTimers();
+    await TestBed.configureTestingModule({
+      imports: [DriverSelectComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+
+    httpMock = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(DriverSelectComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function input(): HTMLInputElement {
+    return host().querySelector<HTMLInputElement>('input')!;
+  }
+
+  function listbox(): HTMLElement | null {
+    return host().querySelector<HTMLElement>('[role="listbox"]');
+  }
+
+  function options(): HTMLElement[] {
+    return Array.from(host().querySelectorAll<HTMLElement>('[role="option"]'));
+  }
+
+  function status(): HTMLElement | null {
+    return host().querySelector<HTMLElement>('[role="status"]');
+  }
+
+  function errorText(): HTMLElement | null {
+    return host().querySelector<HTMLElement>('[data-testid="search-error"]');
+  }
+
+  async function search(query: string) {
+    input().value = query;
+    input().dispatchEvent(new Event('input'));
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    fixture.detectChanges();
+  }
+
+  // Referme la requête de recherche avec un succès avant toute assertion
+  async function succeed(query: string, content: UserResponse[]) {
+    const requests = httpMock.match(isSearch(query));
+    requests.forEach((r: TestRequest) => r.flush({ content }));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(requests).toHaveLength(1);
+  }
+
+  // Referme la requête de recherche avec une erreur avant toute assertion
+  async function fail(query: string) {
+    const requests = httpMock.match(isSearch(query));
+    requests.forEach((r: TestRequest) =>
+      r.flush('boom', { status: 500, statusText: 'Server Error' }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(requests).toHaveLength(1);
+  }
+
+  function press(key: string) {
+    input().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+  }
+
+  function selectedStates(): (string | null)[] {
+    return options().map((o: HTMLElement) => o.getAttribute('aria-selected'));
+  }
+
+  it('declares the search field as a closed list combobox before any search', () => {
+    expect(input().getAttribute('role')).toBe('combobox');
+    expect(input().getAttribute('aria-autocomplete')).toBe('list');
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('sets aria-expanded to true and points aria-controls at the listbox when results are shown', async () => {
+    await search('ma');
+    await succeed('ma', [marie, paul]);
+
+    expect(listbox()).not.toBeNull();
+    expect(listbox()!.id).toBeTruthy();
+    expect(input().getAttribute('aria-expanded')).toBe('true');
+    expect(input().getAttribute('aria-controls')).toBe(listbox()!.id);
+  });
+
+  it('renders each result as an unselected option inside the listbox', async () => {
+    await search('ma');
+    await succeed('ma', [marie, paul]);
+
+    expect(options()).toHaveLength(2);
+    expect(options().every((o: HTMLElement) => listbox()!.contains(o))).toBe(true);
+    expect(options()[0].textContent).toContain('Marie Martin');
+    expect(options()[1].textContent).toContain('Paul Durand');
+    expect(selectedStates()).toEqual(['false', 'false']);
+    expect(new Set(options().map((o: HTMLElement) => o.id)).size).toBe(2);
+    expect(options().every((o: HTMLElement) => o.id !== '')).toBe(true);
+    expect(input().hasAttribute('aria-activedescendant')).toBe(false);
+  });
+
+  it('activates the first option on the first arrow down', async () => {
+    await search('ma');
+    await succeed('ma', [marie, paul]);
+
+    press('ArrowDown');
+
+    expect(options()).toHaveLength(2);
+    expect(input().getAttribute('aria-activedescendant')).toBe(options()[0].id);
+    expect(selectedStates()).toEqual(['true', 'false']);
+  });
+
+  it('moves the active option down with arrow down then back up with arrow up', async () => {
+    await search('ma');
+    await succeed('ma', [marie, paul]);
+
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(options()).toHaveLength(2);
+    expect(input().getAttribute('aria-activedescendant')).toBe(options()[1].id);
+    expect(selectedStates()).toEqual(['false', 'true']);
+
+    press('ArrowUp');
+    expect(input().getAttribute('aria-activedescendant')).toBe(options()[0].id);
+    expect(selectedStates()).toEqual(['true', 'false']);
+  });
+
+  it('selects the active option on Enter and closes the list', async () => {
+    const selected = vi.fn();
+    const changed = vi.fn();
+    fixture.componentInstance.driverSelected.subscribe(selected);
+    fixture.componentInstance.driverChange.subscribe(changed);
+    await search('ma');
+    await succeed('ma', [marie, paul]);
+
+    press('ArrowDown');
+    press('ArrowDown');
+    press('Enter');
+
+    expect(selected).toHaveBeenCalledTimes(1);
+    expect(selected).toHaveBeenCalledWith(paul);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledWith('driver-2');
+    expect(input().value).toBe('Paul Durand');
+    expect(listbox()).toBeNull();
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('selects nothing on Enter when no option is active', async () => {
+    const selected = vi.fn();
+    fixture.componentInstance.driverSelected.subscribe(selected);
+    await search('ma');
+    await succeed('ma', [marie, paul]);
+
+    press('Enter');
+
+    expect(selected).not.toHaveBeenCalled();
+    expect(options()).toHaveLength(2);
+  });
+
+  it('closes the list on Escape without selecting anything', async () => {
+    const selected = vi.fn();
+    fixture.componentInstance.driverSelected.subscribe(selected);
+    await search('ma');
+    await succeed('ma', [marie, paul]);
+    press('ArrowDown');
+
+    press('Escape');
+
+    expect(listbox()).toBeNull();
+    expect(options()).toHaveLength(0);
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+    expect(input().hasAttribute('aria-activedescendant')).toBe(false);
+    expect(selected).not.toHaveBeenCalled();
+  });
+
+  it('announces the search error with role alert', async () => {
+    await search('ma');
+    await fail('ma');
+
+    expect(errorText()).not.toBeNull();
+    expect(errorText()!.getAttribute('role')).toBe('alert');
+  });
+
+  it('announces the loading text with role status while the search is running', async () => {
+    await search('ma');
+    const loading = status();
+    const loadingText = loading?.textContent?.trim() ?? '';
+    await succeed('ma', [marie]);
+
+    expect(loading).not.toBeNull();
+    expect(loadingText).toContain('Recherche');
+  });
+
+  it('announces an empty result with a role status message instead of a listbox', async () => {
+    await search('zz');
+    await succeed('zz', []);
+
+    expect(listbox()).toBeNull();
+    expect(status()).not.toBeNull();
+    expect(status()!.textContent?.trim()).toBeTruthy();
+    expect(status()!.textContent).not.toContain('Recherche...');
+    expect(errorText()).toBeNull();
+  });
+
+  it('shows no role status message once results are displayed', async () => {
+    await search('ma');
+    await succeed('ma', [marie]);
+
+    expect(options()).toHaveLength(1);
+    expect(status()).toBeNull();
+  });
+
+  it('removes the empty result message once the search field is cleared', async () => {
+    await search('zz');
+    await succeed('zz', []);
+    expect(status()!.textContent).toContain('Aucun résultat.');
+
+    // Saisie effacée : aucune nouvelle requête, le message doit disparaître
+    await search('');
+
+    expect(status()).toBeNull();
+    expect(listbox()).toBeNull();
+  });
+
+  it('selects nothing from the previous list when Enter follows a keystroke before new results arrive', async () => {
+    const selected = vi.fn();
+    const changed = vi.fn();
+    fixture.componentInstance.driverSelected.subscribe(selected);
+    fixture.componentInstance.driverChange.subscribe(changed);
+    await search('ma');
+    await succeed('ma', [marie, paul]);
+
+    // Nouvelle frappe dont la réponse n'est pas encore arrivée
+    await search('mar');
+    press('ArrowDown');
+    press('Enter');
+    const hasActiveDescendant = input().hasAttribute('aria-activedescendant');
+    const activeOptions = options().filter(
+      (o: HTMLElement) => o.getAttribute('aria-selected') === 'true',
+    );
+    await succeed('mar', []);
+
+    expect(selected).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
+    expect(hasActiveDescendant).toBe(false);
+    expect(activeOptions).toHaveLength(0);
+  });
+});

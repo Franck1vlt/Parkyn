@@ -1,5 +1,5 @@
 import { NgFor } from '@angular/common';
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, input, Output } from '@angular/core';
 
 @Component({
   selector: 'app-condition-select',
@@ -10,6 +10,10 @@ import { Component, EventEmitter, Output } from '@angular/core';
 })
 export class ConditionSelectComponent {
   conditions: string[] = ['EXCELLENT', 'GOOD', 'FAIR', 'POOR'];
+
+  // Id du select (pour le label du parent) et id de la description associée
+  readonly inputId = input<string>();
+  readonly describedBy = input<string>();
 
   @Output() conditionChange = new EventEmitter<string>();
 
