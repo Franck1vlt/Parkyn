@@ -1,6 +1,6 @@
 # ADR-0005 : Gestion des erreurs côté front
 
-- Statut : Proposé (brouillon, à relire et réécrire par Franck)
+- Statut : Accepté
 - Date : 2026-12-09
 
 ## Contexte

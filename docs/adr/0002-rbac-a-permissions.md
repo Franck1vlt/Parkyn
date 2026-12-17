@@ -2,7 +2,7 @@
 
 |               |                                                                     |
 | ------------- | ------------------------------------------------------------------- |
-| **Statut**    | Proposé (à relire et réécrire avec mes propres mots avant adoption) |
+| **Statut**    | Accepté                                                             |
 | **Lot**       | 1a : Fondations de l'authentification (tâche A1)                    |
 | **Dépend de** | Parkyn v1 (enum `Role`, 23 `@PreAuthorize`)                         |
 | **Prépare**   | Lot 2 (copilot IA / MCP) et lot 4 (multi-tenant)                    |
