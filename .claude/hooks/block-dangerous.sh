@@ -8,7 +8,7 @@ patterns=(
   'docker system prune'
   'docker[ -]compose[^"]*down[^"]*(-v|--volumes)'
   'docker volume (rm|prune)'
-  'git reset --hard',
+  'git reset --hard'
   'db/migration[^"]*\.sql'
 )
 for p in "${patterns[@]}"; do

@@ -21,6 +21,7 @@ check "down -v bloqué"         2 "$(cmd 'docker compose down -v')" bash $H/bloc
 check "down simple autorisé"   0 "$(cmd 'docker compose down')"    bash $H/block-dangerous.sh
 check "flyway clean bloqué"    2 "$(cmd './mvnw flyway:clean')"    bash $H/block-dangerous.sh
 check "git push bloqué"        2 "$(cmd 'git push origin dev')"    bash $H/block-dangerous.sh
+check "reset --hard bloqué"    2 "$(cmd 'git reset --hard HEAD')"  bash $H/block-dangerous.sh
 
 # guard-agent-paths.sh
 check "test-writer : pas de code"  2 "$(file parkyn-api/src/main/java/app/parkyn/X.java)"     bash $H/guard-agent-paths.sh tests
